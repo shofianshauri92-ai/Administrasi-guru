@@ -19,7 +19,7 @@ if errorlevel 1 (
 )
 
 echo [1/4] Menginstal dependensi aplikasi...
-call npm install --legacy-peer-deps --no-audit --no-fund
+call npm install --no-audit --no-fund
 if errorlevel 1 (
   echo [GAGAL] npm install gagal.
   pause
@@ -27,7 +27,7 @@ if errorlevel 1 (
 )
 
 echo [2/4] Menginstal Electron dan Electron Builder...
-call npm install -D --legacy-peer-deps --no-audit --no-fund electron electron-builder
+call npm install -D --no-audit --no-fund electron electron-builder
 if errorlevel 1 (
   echo [GAGAL] Gagal menginstal Electron.
   pause

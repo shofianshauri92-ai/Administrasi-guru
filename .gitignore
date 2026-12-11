@@ -4,6 +4,7 @@ dist/
 dev-dist/
 release/
 android/
+public/assets/aistudio/
 coverage/
 .DS_Store
 *.log

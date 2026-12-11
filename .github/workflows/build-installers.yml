@@ -13,7 +13,6 @@ jobs:
     env:
       CI: 'true'
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      ELECTRON_BUILDER_ALLOW_UNRESOLVED_DEPENDENCIES: 'true'
     steps:
       - name: Checkout kode sumber
         uses: actions/checkout@v4
@@ -24,10 +23,10 @@ jobs:
           node-version: '22'
 
       - name: Instal dependensi aplikasi
-        run: npm install --legacy-peer-deps --no-audit --no-fund
+        run: npm install --no-audit --no-fund
 
       - name: Instal Electron & Electron Builder
-        run: npm install -D --legacy-peer-deps --no-audit --no-fund electron electron-builder
+        run: npm install -D --no-audit --no-fund electron electron-builder
 
       - name: Build aset offline
         run: npm run build
@@ -67,7 +66,7 @@ jobs:
           node-version: '22'
 
       - name: Siapkan Java JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -87,12 +86,12 @@ jobs:
           fi
 
       - name: Instal dependensi aplikasi
-        run: npm install --legacy-peer-deps --no-audit --no-fund
+        run: npm install --no-audit --no-fund
 
       - name: Instal Capacitor Android
         run: |
-          npm install --legacy-peer-deps --no-audit --no-fund @capacitor/core@7.6.11 @capacitor/android@7.6.11
-          npm install -D --legacy-peer-deps --no-audit --no-fund @capacitor/cli@7.6.11
+          npm install --no-audit --no-fund @capacitor/core@7.6.11 @capacitor/android@7.6.11
+          npm install -D --no-audit --no-fund @capacitor/cli@7.6.11
 
       - name: Build aset offline
         run: npm run build

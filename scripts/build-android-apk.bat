@@ -25,7 +25,7 @@ if errorlevel 1 (
 )
 
 echo [1/5] Menginstal dependensi aplikasi...
-call npm install --legacy-peer-deps --no-audit --no-fund
+call npm install --no-audit --no-fund
 if errorlevel 1 (
   echo [GAGAL] npm install gagal.
   pause
@@ -33,13 +33,13 @@ if errorlevel 1 (
 )
 
 echo [2/5] Menginstal Capacitor Android...
-call npm install --legacy-peer-deps --no-audit --no-fund @capacitor/core@7.6.11 @capacitor/android@7.6.11
+call npm install --no-audit --no-fund @capacitor/core@7.6.11 @capacitor/android@7.6.11
 if errorlevel 1 (
   echo [GAGAL] Gagal menginstal Capacitor.
   pause
   exit /b 1
 )
-call npm install -D --legacy-peer-deps --no-audit --no-fund @capacitor/cli@7.6.11
+call npm install -D --no-audit --no-fund @capacitor/cli@7.6.11
 if errorlevel 1 (
   echo [GAGAL] Gagal menginstal Capacitor CLI.
   pause
