@@ -10,16 +10,24 @@ import {registerSW} from 'virtual:pwa-register';
 import App from './App.tsx';
 import './index.css';
 
-if (import.meta.env.PROD && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-  try {
-    registerSW({
-      immediate: true,
-      onRegisterError() {
-        // Ignore service worker registration errors inside restricted preview sandboxes
-      },
-    });
-  } catch {
-    // Graceful fallback when running outside a service-worker-enabled origin
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  if (import.meta.env.PROD) {
+    try {
+      registerSW({
+        immediate: true,
+        onRegisterError() {
+          // Ignore service worker registration errors inside restricted preview sandboxes
+        },
+      });
+    } catch {
+      // Graceful fallback when running outside a service-worker-enabled origin
+    }
+  } else {
+    // Clean up any leftover development service worker registered prior to disabling devOptions
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((registrations) => Promise.all(registrations.map((reg) => reg.unregister())))
+      .catch(() => {});
   }
 }
 
