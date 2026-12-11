@@ -54,7 +54,7 @@ export default defineConfig(() => {
           cleanupOutdatedCaches: true,
         },
         devOptions: {
-          enabled: true,
+          enabled: process.env.DISABLE_HMR !== 'true',
           type: 'module',
         },
       }),

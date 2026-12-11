@@ -84,6 +84,7 @@ if (magick && fs.existsSync(ICON_ANY) && fs.existsSync(ICON_MASKABLE)) {
     { dir: 'mipmap-xxxhdpi', launcher: 192, foreground: 432 },
   ];
 
+  let iconsOk = true;
   for (const { dir, launcher, foreground } of densities) {
     const outDir = path.join(RES_DIR, dir);
     fs.mkdirSync(outDir, { recursive: true });
@@ -92,23 +93,23 @@ if (magick && fs.existsSync(ICON_ANY) && fs.existsSync(ICON_MASKABLE)) {
     const outRound = path.join(outDir, 'ic_launcher_round.png');
     const outFg = path.join(outDir, 'ic_launcher_foreground.png');
 
-    spawnSync(
-      magick,
+    const jobs = [
       [ICON_ANY, '-resize', `${launcher}x${launcher}!`, '-strip', `PNG32:${outSquare}`],
-      { stdio: 'inherit' }
-    );
-    spawnSync(
-      magick,
       [ICON_MASKABLE, '-resize', `${launcher}x${launcher}!`, '-strip', `PNG32:${outRound}`],
-      { stdio: 'inherit' }
-    );
-    spawnSync(
-      magick,
       [ICON_MASKABLE, '-resize', `${foreground}x${foreground}!`, '-strip', `PNG32:${outFg}`],
-      { stdio: 'inherit' }
-    );
+    ];
+    for (const args of jobs) {
+      const res = spawnSync(magick, args, { stdio: 'inherit' });
+      if (res.status !== 0) {
+        iconsOk = false;
+      }
+    }
   }
-  console.log('Ikon peluncur Android (mdpi–xxxhdpi) berhasil dibuat.');
+  console.log(
+    iconsOk
+      ? 'Ikon peluncur Android (mdpi–xxxhdpi) berhasil dibuat.'
+      : 'Sebagian ikon Android melewati konversi otomatis — build tetap dilanjutkan.'
+  );
 } else {
   console.log(
     'ImageMagick tidak ditemukan — melewati pembuatan ikon otomatis (dapat diatur lewat Android Studio → Image Asset).'

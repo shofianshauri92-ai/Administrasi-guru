@@ -2,6 +2,9 @@
 setlocal
 cd /d "%~dp0.."
 
+set CI=true
+set CAPACITOR_TELEMETRY=false
+
 echo ========================================================
 echo  Build Sistem Administrasi Guru - Android & Tablet (.APK)
 echo ========================================================
@@ -22,7 +25,7 @@ if errorlevel 1 (
 )
 
 echo [1/5] Menginstal dependensi aplikasi...
-call npm install
+call npm install --legacy-peer-deps --no-audit --no-fund
 if errorlevel 1 (
   echo [GAGAL] npm install gagal.
   pause
@@ -30,13 +33,13 @@ if errorlevel 1 (
 )
 
 echo [2/5] Menginstal Capacitor Android...
-call npm install @capacitor/core@^7 @capacitor/android@^7
+call npm install --legacy-peer-deps --no-audit --no-fund @capacitor/core@7.6.11 @capacitor/android@7.6.11
 if errorlevel 1 (
   echo [GAGAL] Gagal menginstal Capacitor.
   pause
   exit /b 1
 )
-call npm install -D @capacitor/cli@^7
+call npm install -D --legacy-peer-deps --no-audit --no-fund @capacitor/cli@7.6.11
 if errorlevel 1 (
   echo [GAGAL] Gagal menginstal Capacitor CLI.
   pause
@@ -51,7 +54,7 @@ if errorlevel 1 (
   exit /b 1
 )
 
-echo [4/5] Menyiapkan proyek Android (HP ^& Tablet)...
+echo [4/5] Menyiapkan proyek Android ^(HP ^& Tablet^)...
 if not exist "android" (
   call npx cap add android
   if errorlevel 1 (
@@ -71,10 +74,10 @@ if errorlevel 1 (
 echo [5/5] Mengompilasi file APK...
 if not exist "release" mkdir release
 pushd android
-call gradlew.bat assembleDebug
+call gradlew.bat assembleDebug --no-daemon --stacktrace
 if errorlevel 1 (
   popd
-  echo [GAGAL] Kompilasi Gradle gagal. Pastikan Android SDK sudah terpasang (ANDROID_HOME).
+  echo [GAGAL] Kompilasi Gradle gagal. Pastikan Android SDK 35 sudah terpasang ^(ANDROID_HOME^).
   pause
   exit /b 1
 )

@@ -10,6 +10,10 @@ jobs:
   build-windows-exe:
     name: Windows PC (.exe Setup & Portable)
     runs-on: windows-latest
+    env:
+      CI: 'true'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      ELECTRON_BUILDER_ALLOW_UNRESOLVED_DEPENDENCIES: 'true'
     steps:
       - name: Checkout kode sumber
         uses: actions/checkout@v4
@@ -20,29 +24,39 @@ jobs:
           node-version: '22'
 
       - name: Instal dependensi aplikasi
-        run: npm install
+        run: npm install --legacy-peer-deps --no-audit --no-fund
 
       - name: Instal Electron & Electron Builder
-        run: npm install -D electron electron-builder
+        run: npm install -D --legacy-peer-deps --no-audit --no-fund electron electron-builder
 
       - name: Build aset offline
         run: npm run build
 
       - name: Kemas file .exe (Installer & Portable)
-        run: npx electron-builder --config electron-builder.json --win
+        shell: bash
+        run: |
+          rm -rf release
+          if ! npx electron-builder --config electron-builder.json --win --publish never; then
+            echo "Mencoba ulang tanpa signAndEditExecutable..."
+            rm -rf release
+            npx electron-builder --config electron-builder.json --win --publish never -c.win.signAndEditExecutable=false
+          fi
+          ls -lh release/
 
       - name: Unggah file Windows .exe
         uses: actions/upload-artifact@v4
         with:
           name: Sistem-Administrasi-Guru-Windows-EXE
-          path: |
-            release/Sistem-Administrasi-Guru-Setup-*.exe
-            release/Sistem-Administrasi-Guru-Portable-*.exe
+          path: release/*.exe
           if-no-files-found: error
 
   build-android-apk:
     name: Android HP & Tablet (.apk)
     runs-on: ubuntu-latest
+    env:
+      CI: 'true'
+      CAPACITOR_TELEMETRY: 'false'
+      GRADLE_OPTS: '-Dorg.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8'
     steps:
       - name: Checkout kode sumber
         uses: actions/checkout@v4
@@ -58,20 +72,34 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Siapkan lisensi & komponen Android SDK 35
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            (yes || true) | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
+            if [ ! -d "$SDK_ROOT/platforms/android-35" ] || [ ! -d "$SDK_ROOT/build-tools/35.0.0" ]; then
+              "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-35" "build-tools;35.0.0"
+            fi
+          fi
+
       - name: Instal dependensi aplikasi
-        run: npm install
+        run: npm install --legacy-peer-deps --no-audit --no-fund
 
       - name: Instal Capacitor Android
         run: |
-          npm install @capacitor/core@^7 @capacitor/android@^7
-          npm install -D @capacitor/cli@^7
+          npm install --legacy-peer-deps --no-audit --no-fund @capacitor/core@7.6.11 @capacitor/android@7.6.11
+          npm install -D --legacy-peer-deps --no-audit --no-fund @capacitor/cli@7.6.11
 
       - name: Build aset offline
         run: npm run build
 
       - name: Buat & konfigurasi proyek Android (HP & Tablet)
         run: |
-          rm -rf android
+          rm -rf android release
           npx cap add android
           node scripts/configure-android-project.mjs
           npx cap sync android
@@ -80,9 +108,10 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon --stacktrace
           mkdir -p ../release
           cp app/build/outputs/apk/debug/app-debug.apk ../release/Sistem-Administrasi-Guru-Android-Tablet.apk
+          ls -lh ../release/
 
       - name: Unggah file Android .apk
         uses: actions/upload-artifact@v4

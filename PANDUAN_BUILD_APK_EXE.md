@@ -30,25 +30,25 @@ Unduh/ekspor proyek lalu ekstrak foldernya ke komputer Anda:
 - Prasyarat: **Node.js versi 22 LTS**.
 - Klik dua kali file `scripts\build-windows-exe.bat` (atau jalankan lewat terminal):
   ```bash
-  npm install
-  npm install -D electron electron-builder
+  npm install --legacy-peer-deps
+  npm install -D --legacy-peer-deps electron electron-builder
   npm run build
-  npx electron-builder --config electron-builder.json --win
+  npx electron-builder --config electron-builder.json --win --publish never
   ```
 - Hasil file `.exe` (Setup & Portable) muncul di folder `release\`.
 
 ### File `.APK` untuk HP & Tablet Android
-- Prasyarat: **Node.js versi 22 LTS**, **Java JDK 21**, dan **Android Studio / Android SDK** (`ANDROID_HOME`).
+- Prasyarat: **Node.js versi 22 LTS**, **Java JDK 21**, dan **Android Studio / Android SDK 35** (`ANDROID_HOME`).
 - Klik dua kali file `scripts\build-android-apk.bat` (atau jalankan lewat terminal):
   ```bash
-  npm install
-  npm install @capacitor/core@^7 @capacitor/android@^7
-  npm install -D @capacitor/cli@^7
+  npm install --legacy-peer-deps
+  npm install --legacy-peer-deps @capacitor/core@7.6.11 @capacitor/android@7.6.11
+  npm install -D --legacy-peer-deps @capacitor/cli@7.6.11
   npm run build
   npx cap add android
   node scripts/configure-android-project.mjs
   npx cap sync android
-  cd android && ./gradlew assembleDebug
+  cd android && ./gradlew assembleDebug --no-daemon
   ```
 - Hasil file `.apk` muncul di `release\Sistem-Administrasi-Guru-Android-Tablet.apk` (atau `android\app\build\outputs\apk\debug\app-debug.apk`).
 - Untuk rilis Play Store (ditandatangani), jalankan `npx cap open android` lalu pilih **Build → Generate Signed App Bundle / APK**.

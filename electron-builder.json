@@ -8,11 +8,22 @@
   "files": [
     "dist/**/*",
     "electron/**/*",
-    "public/pwa-512x512.png"
+    "public/pwa-512x512.png",
+    "public/icon.ico",
+    "!node_modules/**/*"
   ],
   "extraMetadata": {
-    "main": "electron/main.cjs"
+    "name": "sistem-administrasi-guru",
+    "version": "1.0.0",
+    "description": "Sistem Administrasi Guru SMA/SMK/MA",
+    "author": "Sistem Administrasi Guru",
+    "main": "electron/main.cjs",
+    "dependencies": {}
   },
+  "npmRebuild": false,
+  "nodeGypRebuild": false,
+  "buildDependenciesFromSource": false,
+  "forceCodeSigning": false,
   "win": {
     "target": [
       {
@@ -24,7 +35,8 @@
         "arch": ["x64"]
       }
     ],
-    "icon": "public/pwa-512x512.png"
+    "icon": "public/icon.ico",
+    "signAndEditExecutable": true
   },
   "nsis": {
     "oneClick": false,
