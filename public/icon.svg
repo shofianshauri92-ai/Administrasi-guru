@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Sistem Administrasi Guru">
+  <rect width="512" height="512" rx="96" fill="#0F2744"/>
+  <path d="M256 76L404 134V250C404 345 339 415 256 444C173 415 108 345 108 250V134L256 76Z" fill="#16355B" stroke="#60A5FA" stroke-width="14" stroke-linejoin="round"/>
+  <path d="M256 176L156 222L256 268L356 222L256 176Z" fill="#FFFFFF"/>
+  <path d="M192 246V304C192 324 221 340 256 340C291 340 320 324 320 304V246L256 276L192 246Z" fill="#93C5FD"/>
+  <path d="M342 229V298" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="342" cy="308" r="10" fill="#60A5FA"/>
+</svg>

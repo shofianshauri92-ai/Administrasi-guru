@@ -1,0 +1,92 @@
+name: Build Installer PC (.EXE) & Android (.APK)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-exe:
+    name: Windows PC (.exe Setup & Portable)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout kode sumber
+        uses: actions/checkout@v4
+
+      - name: Siapkan Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Instal dependensi aplikasi
+        run: npm install
+
+      - name: Instal Electron & Electron Builder
+        run: npm install -D electron electron-builder
+
+      - name: Build aset offline
+        run: npm run build
+
+      - name: Kemas file .exe (Installer & Portable)
+        run: npx electron-builder --config electron-builder.json --win
+
+      - name: Unggah file Windows .exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sistem-Administrasi-Guru-Windows-EXE
+          path: |
+            release/Sistem-Administrasi-Guru-Setup-*.exe
+            release/Sistem-Administrasi-Guru-Portable-*.exe
+          if-no-files-found: error
+
+  build-android-apk:
+    name: Android HP & Tablet (.apk)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout kode sumber
+        uses: actions/checkout@v4
+
+      - name: Siapkan Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Siapkan Java JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Instal dependensi aplikasi
+        run: npm install
+
+      - name: Instal Capacitor Android
+        run: |
+          npm install @capacitor/core@^7 @capacitor/android@^7
+          npm install -D @capacitor/cli@^7
+
+      - name: Build aset offline
+        run: npm run build
+
+      - name: Buat & konfigurasi proyek Android (HP & Tablet)
+        run: |
+          rm -rf android
+          npx cap add android
+          node scripts/configure-android-project.mjs
+          npx cap sync android
+
+      - name: Kompilasi file APK siap instal
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          mkdir -p ../release
+          cp app/build/outputs/apk/debug/app-debug.apk ../release/Sistem-Administrasi-Guru-Android-Tablet.apk
+
+      - name: Unggah file Android .apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sistem-Administrasi-Guru-Android-Tablet-APK
+          path: release/Sistem-Administrasi-Guru-Android-Tablet.apk
+          if-no-files-found: error

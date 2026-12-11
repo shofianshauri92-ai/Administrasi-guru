@@ -1,0 +1,6 @@
+{
+  "name": "Sistem Administrasi Guru",
+  "description": "Aplikasi offline administrasi guru SMA/SMK/MA dengan penyimpanan lokal di perangkat untuk pengelolaan sekolah, guru, siswa, absensi sekali klik, penilaian, cadangan JSON, dan laporan cetak A4/PDF.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

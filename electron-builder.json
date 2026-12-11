@@ -1,0 +1,51 @@
+{
+  "appId": "id.sch.sistemadministrasiguru",
+  "productName": "Sistem Administrasi Guru",
+  "copyright": "Sistem Administrasi Guru SMA/SMK/MA",
+  "directories": {
+    "output": "release"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/**/*",
+    "public/pwa-512x512.png"
+  ],
+  "extraMetadata": {
+    "main": "electron/main.cjs"
+  },
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      },
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ],
+    "icon": "public/pwa-512x512.png"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Sistem Administrasi Guru",
+    "artifactName": "Sistem-Administrasi-Guru-Setup-${version}.exe"
+  },
+  "portable": {
+    "artifactName": "Sistem-Administrasi-Guru-Portable-${version}.exe"
+  },
+  "mac": {
+    "target": ["dmg"],
+    "category": "public.app-category.education",
+    "icon": "public/pwa-512x512.png"
+  },
+  "linux": {
+    "target": ["AppImage"],
+    "category": "Education",
+    "icon": "public/pwa-512x512.png"
+  }
+}
