@@ -3,6 +3,7 @@ import { Download, FileSpreadsheet, Loader2, Upload } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { Gender, Siswa, SiswaKelas, StudentStatus } from '../../types';
 import {
+  downloadStudentTemplateCSV,
   downloadStudentTemplateExcel,
   exportRowsToCSV,
   exportRowsToExcel,
@@ -57,6 +58,7 @@ export const StudentImportExportModal: React.FC<Props> = ({ open, initialMode, o
   const [rows, setRows] = useState<ParsedImportRow[]>([]);
   const [duplicatePolicy, setDuplicatePolicy] = useState<'skip' | 'update'>('skip');
   const [parseError, setParseError] = useState('');
+  const [downloadingTemplate, setDownloadingTemplate] = useState<'xlsx' | 'csv' | null>(null);
   const [importResult, setImportResult] = useState<{
     added: number;
     updated: number;
@@ -378,16 +380,57 @@ export const StudentImportExportModal: React.FC<Props> = ({ open, initialMode, o
     });
   }, [allowedClassIds, db.SISWA, expKelas, expStatus, expTahunMasuk, kelasMap]);
 
-  const handleExport = () => {
+  const handleDownloadTemplate = async (format: 'xlsx' | 'csv') => {
+    setParseError('');
+    setDownloadingTemplate(format);
+    try {
+      const sampleClass = db.KELAS[0]?.nama_kelas || 'X-1';
+      const result =
+        format === 'xlsx'
+          ? await downloadStudentTemplateExcel(sampleClass)
+          : await downloadStudentTemplateCSV(sampleClass);
+      if (result.canceled) return;
+      if (!result.ok) {
+        const msg = result.error || 'Gagal mengunduh berkas template.';
+        setParseError(msg);
+        pushToast('error', msg);
+        return;
+      }
+      if (result.method === 'android' || result.method === 'desktop') {
+        pushToast('success', `Template tersimpan di: ${result.location}`);
+      } else {
+        pushToast('success', `Template ${result.location || format.toUpperCase()} sedang diunduh.`);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal membuat berkas template.';
+      setParseError(msg);
+      pushToast('error', msg);
+    } finally {
+      setDownloadingTemplate(null);
+    }
+  };
+
+  const handleExport = async () => {
     const { headers, rows: outRows } = mapStudentsForExport(exportableStudents, kelasMap);
     const stamp = formatDateID(todayISO()).replace(/\//g, '-');
     const name = `Data_Siswa_${stamp}`;
-    if (expFormat === 'xlsx') {
-      exportRowsToExcel(name, 'DATA_SISWA', headers, outRows);
-    } else {
-      exportRowsToCSV(name, headers, outRows);
+    const result =
+      expFormat === 'xlsx'
+        ? await exportRowsToExcel(name, 'DATA_SISWA', headers, outRows)
+        : await exportRowsToCSV(name, headers, outRows);
+    if (result.canceled) return;
+    if (!result.ok) {
+      pushToast('error', result.error || 'Gagal mengekspor data siswa.');
+      return;
     }
-    pushToast('success', `${exportableStudents.length} data siswa berhasil diekspor (${expFormat.toUpperCase()}).`);
+    const detail =
+      result.method === 'android' || result.method === 'desktop'
+        ? ` Tersimpan di: ${result.location}`
+        : '';
+    pushToast(
+      'success',
+      `${exportableStudents.length} data siswa berhasil diekspor (${expFormat.toUpperCase()}).${detail}`
+    );
   };
 
   const tahunOptions = useMemo(() => {
@@ -442,13 +485,29 @@ export const StudentImportExportModal: React.FC<Props> = ({ open, initialMode, o
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() =>
-                  downloadStudentTemplateExcel(db.KELAS[0]?.nama_kelas || 'X-1')
-                }
-                className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                disabled={downloadingTemplate !== null}
+                onClick={() => void handleDownloadTemplate('xlsx')}
+                className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap shrink-0"
               >
-                <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
-                <span>Unduh Template</span>
+                {downloadingTemplate === 'xlsx' ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-emerald-700" />
+                ) : (
+                  <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
+                )}
+                <span>Template Excel</span>
+              </button>
+              <button
+                type="button"
+                disabled={downloadingTemplate !== null}
+                onClick={() => void handleDownloadTemplate('csv')}
+                className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap shrink-0"
+              >
+                {downloadingTemplate === 'csv' ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-[#2563EB]" />
+                ) : (
+                  <Download className="h-4 w-4 text-[#2563EB]" />
+                )}
+                <span>Template CSV</span>
               </button>
               <input
                 ref={fileRef}
@@ -659,7 +718,7 @@ export const StudentImportExportModal: React.FC<Props> = ({ open, initialMode, o
             </p>
             <button
               type="button"
-              onClick={handleExport}
+              onClick={() => void handleExport()}
               className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0F2744] px-5 text-sm font-semibold text-white hover:bg-[#16355B] whitespace-nowrap"
             >
               <Download className="h-4 w-4" />

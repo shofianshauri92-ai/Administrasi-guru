@@ -1,4 +1,4 @@
-const { app, BrowserWindow, protocol } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, protocol } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -111,6 +111,43 @@ if (!gotSingleInstanceLock) {
         });
       } catch {
         return new Response('Not Found', { status: 404 });
+      }
+    });
+
+    ipcMain.handle('sag:save-file', async (_event, payload) => {
+      try {
+        const rawName = typeof payload?.filename === 'string' ? payload.filename : 'dokumen';
+        const base64 = typeof payload?.base64 === 'string' ? payload.base64 : '';
+        if (base64.length > 50 * 1024 * 1024) {
+          return { ok: false, error: 'Ukuran berkas melebihi batas maksimum.' };
+        }
+        const safeName =
+          path
+            .basename(rawName)
+            .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
+            .trim() || 'dokumen';
+        const ext = path.extname(safeName).replace(/^\./, '').toLowerCase();
+        const filterMap = {
+          xlsx: [{ name: 'Excel Workbook (*.xlsx)', extensions: ['xlsx'] }],
+          csv: [{ name: 'CSV (*.csv)', extensions: ['csv'] }],
+          pdf: [{ name: 'Dokumen PDF (*.pdf)', extensions: ['pdf'] }],
+          json: [{ name: 'Cadangan JSON (*.json)', extensions: ['json'] }],
+        };
+        const { canceled, filePath } = await dialog.showSaveDialog(mainWindow || undefined, {
+          title: 'Simpan Berkas',
+          defaultPath: path.join(app.getPath('downloads'), safeName),
+          filters: [...(filterMap[ext] || []), { name: 'Semua Berkas', extensions: ['*'] }],
+        });
+        if (canceled || !filePath) {
+          return { ok: false, canceled: true };
+        }
+        await fs.promises.writeFile(filePath, Buffer.from(base64, 'base64'));
+        return { ok: true, location: filePath };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gagal menyimpan berkas.',
+        };
       }
     });
 

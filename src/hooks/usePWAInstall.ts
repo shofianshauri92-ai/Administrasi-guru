@@ -1,17 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
+import type {} from '../lib/fileDownload';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
-}
-
-declare global {
-  interface Window {
-    desktopApp?: {
-      isDesktopApp?: boolean;
-      platform?: string;
-    };
-  }
 }
 
 export type DevicePlatform = 'android' | 'ios' | 'desktop';

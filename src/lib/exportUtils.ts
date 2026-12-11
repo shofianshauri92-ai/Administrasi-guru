@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import type { Kelas, ReportConfig, Sekolah, Siswa } from '../types';
+import { saveBlobFile, type SaveFileResult } from './fileDownload';
 import {
   DEFAULT_CREST_IMAGE,
   formatDateID,
@@ -10,15 +11,30 @@ import {
   todayISO,
 } from './utils';
 
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+function getXlsx() {
+  const mod = XLSX as unknown as { default?: typeof XLSX } & typeof XLSX;
+  return mod.default?.utils ? mod.default : mod;
+}
+
+function writeWorkbookBlob(wb: XLSX.WorkBook): Blob {
+  const xlsx = getXlsx();
+  const data = xlsx.write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer | ArrayLike<number>;
+  const buffer = data instanceof ArrayBuffer ? data : Uint8Array.from(data).buffer;
+  return new Blob([buffer], { type: XLSX_MIME });
+}
+
 export function exportRowsToExcel(
   filename: string,
   sheetName: string,
   headers: string[],
   rows: Array<Array<string | number>>
-): void {
+): Promise<SaveFileResult> {
+  const xlsx = getXlsx();
   const safeSheet = sheetName.replace(/[\\/?*[\]:]/g, '').slice(0, 31) || 'Data';
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+  const wb = xlsx.utils.book_new();
+  const ws = xlsx.utils.aoa_to_sheet([headers, ...rows]);
   const colWidths = headers.map((h, i) => {
     const maxLen = Math.max(
       h.length,
@@ -27,16 +43,16 @@ export function exportRowsToExcel(
     return { wch: Math.min(Math.max(maxLen + 3, 10), 42) };
   });
   ws['!cols'] = colWidths;
-  XLSX.utils.book_append_sheet(wb, ws, safeSheet);
+  xlsx.utils.book_append_sheet(wb, ws, safeSheet);
   const finalName = filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`;
-  XLSX.writeFile(wb, finalName);
+  return saveBlobFile(writeWorkbookBlob(wb), finalName);
 }
 
 export function exportRowsToCSV(
   filename: string,
   headers: string[],
   rows: Array<Array<string | number>>
-): void {
+): Promise<SaveFileResult> {
   const escapeCell = (val: string | number) => {
     const str = String(val ?? '');
     if (/[",\r\n;]/.test(str)) {
@@ -46,18 +62,11 @@ export function exportRowsToCSV(
   };
   const lines = [headers.map(escapeCell).join(','), ...rows.map((r) => r.map(escapeCell).join(','))];
   const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-  triggerBlobDownload(blob, filename.endsWith('.csv') ? filename : `${filename}.csv`);
+  return triggerBlobDownload(blob, filename.endsWith('.csv') ? filename : `${filename}.csv`);
 }
 
-export function triggerBlobDownload(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+export function triggerBlobDownload(blob: Blob, filename: string): Promise<SaveFileResult> {
+  return saveBlobFile(blob, filename);
 }
 
 export const STUDENT_IMPORT_HEADERS = [
@@ -79,7 +88,29 @@ export const STUDENT_IMPORT_HEADERS = [
   'Status (Aktif/Lulus/Pindah/Nonaktif)',
 ] as const;
 
-export function downloadStudentTemplateExcel(sampleClassName = 'X-1'): void {
+function buildStudentSampleRow(sampleClassName: string): string[] {
+  return [
+    '2026001',
+    '0091234567',
+    'Contoh Nama Siswa',
+    'L',
+    'Bandung',
+    '15/05/2010',
+    'Islam',
+    'Jl. Merdeka No. 10',
+    '081234567890',
+    'Nama Ayah',
+    'Nama Ibu',
+    '081298765432',
+    'SMP Negeri 1',
+    '2026',
+    sampleClassName,
+    'Aktif',
+  ];
+}
+
+export function downloadStudentTemplateExcel(sampleClassName = 'X-1'): Promise<SaveFileResult> {
+  const xlsx = getXlsx();
   const guideRows: Array<Array<string>> = [
     ['Kolom Wajib', 'NIS, NISN, Nama Lengkap, Jenis Kelamin (L/P)'],
     ['Identitas Unik', 'NIS dan NISN tidak boleh ganda dengan data yang sudah ada maupun antar baris impor.'],
@@ -88,44 +119,36 @@ export function downloadStudentTemplateExcel(sampleClassName = 'X-1'): void {
     ['Status Siswa', 'Pilih salah satu: Aktif, Lulus, Pindah, atau Nonaktif (default: Aktif).'],
   ];
 
-  const wb = XLSX.utils.book_new();
-  const wsData = XLSX.utils.aoa_to_sheet([
+  const wb = xlsx.utils.book_new();
+  const wsData = xlsx.utils.aoa_to_sheet([
     [...STUDENT_IMPORT_HEADERS],
-    [
-      '2026001',
-      '0091234567',
-      'Contoh Nama Siswa',
-      'L',
-      'Bandung',
-      '15/05/2010',
-      'Islam',
-      'Jl. Merdeka No. 10',
-      '081234567890',
-      'Nama Ayah',
-      'Nama Ibu',
-      '081298765432',
-      'SMP Negeri 1',
-      '2026',
-      sampleClassName,
-      'Aktif',
-    ],
+    buildStudentSampleRow(sampleClassName),
   ]);
   wsData['!cols'] = STUDENT_IMPORT_HEADERS.map((h) => ({ wch: Math.max(h.length + 3, 16) }));
-  const wsGuide = XLSX.utils.aoa_to_sheet([['Aturan', 'Penjelasan'], ...guideRows]);
+  const wsGuide = xlsx.utils.aoa_to_sheet([['Aturan', 'Penjelasan'], ...guideRows]);
   wsGuide['!cols'] = [{ wch: 24 }, { wch: 80 }];
 
-  XLSX.utils.book_append_sheet(wb, wsData, 'TEMPLATE_SISWA');
-  XLSX.utils.book_append_sheet(wb, wsGuide, 'PETUNJUK');
-  XLSX.writeFile(wb, 'Template_Impor_Siswa_SAG.xlsx');
+  xlsx.utils.book_append_sheet(wb, wsData, 'TEMPLATE_SISWA');
+  xlsx.utils.book_append_sheet(wb, wsGuide, 'PETUNJUK');
+  return saveBlobFile(writeWorkbookBlob(wb), 'Template_Impor_Siswa_SAG.xlsx');
+}
+
+export function downloadStudentTemplateCSV(sampleClassName = 'X-1'): Promise<SaveFileResult> {
+  return exportRowsToCSV(
+    'Template_Impor_Siswa_SAG.csv',
+    [...STUDENT_IMPORT_HEADERS],
+    [buildStudentSampleRow(sampleClassName)]
+  );
 }
 
 export async function parseSpreadsheetFile(file: File): Promise<string[][]> {
+  const xlsx = getXlsx();
   const buffer = await file.arrayBuffer();
-  const wb = XLSX.read(buffer, { type: 'array', cellDates: true });
+  const wb = xlsx.read(buffer, { type: 'array', cellDates: true });
   const firstSheet = wb.SheetNames[0];
   if (!firstSheet) return [];
   const ws = wb.Sheets[firstSheet];
-  const raw = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, defval: '' });
+  const raw = xlsx.utils.sheet_to_json<unknown[]>(ws, { header: 1, defval: '' });
   return raw.map((row) =>
     row.map((cell) => {
       if (cell instanceof Date && !Number.isNaN(cell.getTime())) {
@@ -396,5 +419,6 @@ export async function exportReportToPDF(opts: PdfReportOptions): Promise<void> {
   }
 
   const finalName = opts.filename.endsWith('.pdf') ? opts.filename : `${opts.filename}.pdf`;
-  doc.save(finalName);
+  const pdfBlob = doc.output('blob');
+  await saveBlobFile(pdfBlob, finalName);
 }

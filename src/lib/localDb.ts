@@ -1,4 +1,5 @@
 import type { LocalBackupSummary, SchoolDatabase, SheetName } from '../types';
+import { saveBlobFile, type SaveFileResult } from './fileDownload';
 import { createEmptyDatabase, SHEET_NAMES, SHEET_SCHEMAS } from './schema';
 import { generateUniqueId, nowTimestampID } from './utils';
 
@@ -536,16 +537,9 @@ export function fileToDataUrl(file: File): Promise<string> {
   });
 }
 
-export function downloadJsonFile(filename: string, jsonText: string): void {
+export function downloadJsonFile(filename: string, jsonText: string): Promise<SaveFileResult> {
   const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return saveBlobFile(blob, filename);
 }
 
 export function formatBytes(bytes: number): string {

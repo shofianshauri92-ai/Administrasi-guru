@@ -115,3 +115,131 @@ if (magick && fs.existsSync(ICON_ANY) && fs.existsSync(ICON_MASKABLE)) {
     'ImageMagick tidak ditemukan — melewati pembuatan ikon otomatis (dapat diatur lewat Android Studio → Image Asset).'
   );
 }
+
+// 4. Write native file-download bridge in MainActivity.java because Android WebView ignores blob: anchor downloads.
+const javaDir = path.join(ANDROID_MAIN, 'java', 'id', 'sch', 'sistemadministrasiguru');
+fs.mkdirSync(javaDir, { recursive: true });
+const mainActivityJava = `package id.sch.sistemadministrasiguru;
+
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+import android.widget.Toast;
+import com.getcapacitor.BridgeActivity;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import org.json.JSONObject;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+        if (webView != null) {
+            webView.addJavascriptInterface(new AndroidFileDownloader(), "AndroidDownloader");
+        }
+    }
+
+    private class AndroidFileDownloader {
+        @JavascriptInterface
+        public String saveFile(String rawName, String mimeType, String base64Data) {
+            try {
+                if (base64Data == null || base64Data.length() > 50 * 1024 * 1024) {
+                    return jsonError("Ukuran berkas tidak valid atau terlalu besar.");
+                }
+                String safeName = (rawName == null ? "dokumen" : rawName)
+                        .replaceAll("[^a-zA-Z0-9._ -]", "_")
+                        .trim();
+                if (safeName.isEmpty() || safeName.startsWith(".")) {
+                    safeName = "dokumen_" + safeName;
+                }
+                String safeMime = (mimeType == null || mimeType.trim().isEmpty())
+                        ? "application/octet-stream"
+                        : mimeType.trim();
+
+                byte[] bytes = Base64.decode(base64Data, Base64.DEFAULT);
+                String savedLocation;
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
+                    values.put(MediaStore.Downloads.MIME_TYPE, safeMime);
+                    values.put(
+                            MediaStore.Downloads.RELATIVE_PATH,
+                            Environment.DIRECTORY_DOWNLOADS + "/Sistem Administrasi Guru"
+                    );
+                    values.put(MediaStore.Downloads.IS_PENDING, 1);
+
+                    ContentResolver resolver = getContentResolver();
+                    Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (uri == null) {
+                        return jsonError("Gagal membuat berkas di folder Download.");
+                    }
+                    try (OutputStream out = resolver.openOutputStream(uri)) {
+                        if (out == null) {
+                            resolver.delete(uri, null, null);
+                            return jsonError("Gagal membuka tujuan penyimpanan.");
+                        }
+                        out.write(bytes);
+                        out.flush();
+                    } catch (Exception writeErr) {
+                        resolver.delete(uri, null, null);
+                        throw writeErr;
+                    }
+                    ContentValues done = new ContentValues();
+                    done.put(MediaStore.Downloads.IS_PENDING, 0);
+                    resolver.update(uri, done, null, null);
+                    savedLocation = "Download/Sistem Administrasi Guru/" + safeName;
+                } else {
+                    File baseDir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                    if (baseDir == null) {
+                        baseDir = getFilesDir();
+                    }
+                    File folder = new File(baseDir, "Sistem Administrasi Guru");
+                    if (!folder.exists()) {
+                        folder.mkdirs();
+                    }
+                    File target = new File(folder, safeName);
+                    try (FileOutputStream out = new FileOutputStream(target)) {
+                        out.write(bytes);
+                        out.flush();
+                    }
+                    savedLocation = target.getAbsolutePath();
+                }
+
+                final String notice = "Berkas tersimpan: " + savedLocation;
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, notice, Toast.LENGTH_LONG).show());
+
+                JSONObject ok = new JSONObject();
+                ok.put("ok", true);
+                ok.put("location", savedLocation);
+                return ok.toString();
+            } catch (Exception e) {
+                return jsonError("Gagal menyimpan berkas: " + e.getMessage());
+            }
+        }
+
+        private String jsonError(String message) {
+            try {
+                JSONObject err = new JSONObject();
+                err.put("ok", false);
+                err.put("error", message);
+                return err.toString();
+            } catch (Exception ignored) {
+                return "{\\"ok\\":false,\\"error\\":\\"Gagal menyimpan berkas.\\"}";
+            }
+        }
+    }
+}
+`;
+fs.writeFileSync(path.join(javaDir, 'MainActivity.java'), mainActivityJava, 'utf8');
+console.log('MainActivity.java diperbarui dengan jembatan unduh berkas lokal Android.');
+
