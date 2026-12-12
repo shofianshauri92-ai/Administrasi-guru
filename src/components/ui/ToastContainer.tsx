@@ -3,13 +3,15 @@ import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 export const ToastContainer: React.FC = () => {
-  const { toasts, dismissToast } = useApp();
+  const { toasts, dismissToast, isAuthenticated } = useApp();
 
   if (toasts.length === 0) return null;
 
   return (
     <div
-      className="fixed bottom-4 right-4 z-50 flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0 no-print"
+      className={`fixed right-4 z-50 flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0 no-print ${
+        isAuthenticated ? 'bottom-18 lg:bottom-16' : 'bottom-4'
+      }`}
       aria-live="polite"
     >
       {toasts.map((toast) => {
