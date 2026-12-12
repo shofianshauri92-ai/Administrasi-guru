@@ -112,8 +112,8 @@ function buildStudentSampleRow(sampleClassName: string): string[] {
 export function downloadStudentTemplateExcel(sampleClassName = 'X-1'): Promise<SaveFileResult> {
   const xlsx = getXlsx();
   const guideRows: Array<Array<string>> = [
-    ['Kolom Wajib', 'NIS, NISN, Nama Lengkap, Jenis Kelamin (L/P)'],
-    ['Identitas Unik', 'NIS dan NISN tidak boleh ganda dengan data yang sudah ada maupun antar baris impor.'],
+    ['Kolom Wajib', 'Nama Lengkap dan Jenis Kelamin (L/P). Kolom NIS dan NISN bersifat opsional (boleh dikosongkan).'],
+    ['Identitas Unik', 'Jika diisi, NIS dan NISN tidak boleh ganda dengan data yang sudah ada maupun antar baris impor.'],
     ['Format Tanggal Lahir', 'Gunakan format DD/MM/YYYY, misalnya 17/08/2010'],
     ['Nama Kelas', 'Sesuaikan persis dengan nama rombongan belajar pada menu Pengaturan / Kelas (opsional saat impor awal).'],
     ['Status Siswa', 'Pilih salah satu: Aktif, Lulus, Pindah, atau Nonaktif (default: Aktif).'],

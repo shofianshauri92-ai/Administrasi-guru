@@ -127,11 +127,12 @@ export const SiswaPage: React.FC = () => {
     const cleanName = form.nama_lengkap.trim();
     const cleanNis = form.nis.trim();
     const cleanNisn = form.nisn.trim();
-    if (!cleanName || !cleanNis || !cleanNisn) {
-      pushToast('error', 'NIS, NISN, dan Nama Lengkap wajib diisi.');
+    if (!cleanName) {
+      pushToast('error', 'Nama Lengkap wajib diisi.');
       return;
     }
     if (
+      cleanNis &&
       db.SISWA.some(
         (s) => s.nis.trim().toLowerCase() === cleanNis.toLowerCase() && s.id_siswa !== form.id_siswa
       )
@@ -140,6 +141,7 @@ export const SiswaPage: React.FC = () => {
       return;
     }
     if (
+      cleanNisn &&
       db.SISWA.some(
         (s) =>
           s.nisn.trim().toLowerCase() === cleanNisn.toLowerCase() && s.id_siswa !== form.id_siswa
@@ -243,11 +245,11 @@ export const SiswaPage: React.FC = () => {
         aktivitas: `Menghapus siswa ${row.nama_lengkap}`,
         modul: 'Data Siswa',
         jenis: 'Hapus',
-        detail: `${row.id_siswa} · NIS ${row.nis}`,
+        detail: row.nis ? `${row.id_siswa} · NIS ${row.nis}` : row.id_siswa,
       },
       {
         title: 'Hapus Data Siswa',
-        message: `Hapus "${row.nama_lengkap}" (NIS ${row.nis}) dari data siswa? Jika ingin menjaga riwayat absensi dan nilai, ubah status menjadi Nonaktif melalui tombol Ubah.`,
+        message: `Hapus "${row.nama_lengkap}"${row.nis ? ` (NIS ${row.nis})` : ''} dari data siswa? Jika ingin menjaga riwayat absensi dan nilai, ubah status menjadi Nonaktif melalui tombol Ubah.`,
         confirmLabel: 'Hapus Permanen',
         variant: 'danger',
       }
@@ -273,8 +275,8 @@ export const SiswaPage: React.FC = () => {
       headers: ['No', 'NIS', 'NISN', 'Nama Lengkap', 'JK', 'Tempat, Tgl Lahir', 'Kelas', 'No HP Ortu', 'Status'],
       rows: filtered.map((s, i) => [
         i + 1,
-        s.nis,
-        s.nisn,
+        s.nis || '-',
+        s.nisn || '-',
         s.nama_lengkap,
         s.jenis_kelamin,
         `${s.tempat_lahir || '-'}, ${formatDateID(s.tanggal_lahir)}`,
@@ -294,8 +296,8 @@ export const SiswaPage: React.FC = () => {
       sortable: true,
       render: (r) => (
         <div className="font-mono text-xs tabular-nums whitespace-nowrap">
-          <p className="font-medium text-slate-900">{r.nis}</p>
-          <p className="text-slate-500">{r.nisn}</p>
+          <p className="font-medium text-slate-900">{r.nis || '-'}</p>
+          <p className="text-slate-500">{r.nisn || '-'}</p>
         </div>
       ),
     },
@@ -563,25 +565,25 @@ export const SiswaPage: React.FC = () => {
         <form id="siswa-form" onSubmit={(e) => void handleSave(e)} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <label className="block text-xs font-semibold text-slate-700">
-              NIS <span className="text-red-600">*</span>
+              NIS <span className="font-normal text-slate-400">(opsional)</span>
             </label>
             <input
               type="text"
-              required
               value={form.nis}
               onChange={(e) => setForm({ ...form, nis: e.target.value })}
+              placeholder="Boleh dikosongkan"
               className={`${inputCls} font-mono tabular-nums`}
             />
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700">
-              NISN <span className="text-red-600">*</span>
+              NISN <span className="font-normal text-slate-400">(opsional)</span>
             </label>
             <input
               type="text"
-              required
               value={form.nisn}
               onChange={(e) => setForm({ ...form, nisn: e.target.value })}
+              placeholder="Boleh dikosongkan"
               className={`${inputCls} font-mono tabular-nums`}
             />
           </div>
@@ -742,7 +744,7 @@ export const SiswaPage: React.FC = () => {
         title={detailRow?.nama_lengkap || ''}
         subtitle={
           detailRow
-            ? `${detailRow.id_siswa} · NIS ${detailRow.nis} · NISN ${detailRow.nisn}`
+            ? `${detailRow.id_siswa} · NIS ${detailRow.nis || '-'} · NISN ${detailRow.nisn || '-'}`
             : ''
         }
         size="lg"

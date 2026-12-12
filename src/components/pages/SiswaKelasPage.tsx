@@ -704,9 +704,9 @@ export const SiswaKelasPage: React.FC = () => {
                       <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-500">
                         {idx + 1}
                       </td>
-                      <td className="px-4 py-2.5 font-mono text-xs tabular-nums">{s.nis}</td>
+                      <td className="px-4 py-2.5 font-mono text-xs tabular-nums">{s.nis || '-'}</td>
                       <td className="px-4 py-2.5 font-mono text-xs tabular-nums text-slate-600">
-                        {s.nisn}
+                        {s.nisn || '-'}
                       </td>
                       <td className="px-4 py-2.5 font-medium text-[#0F2744]">{s.nama_lengkap}</td>
                       <td className="px-4 py-2.5 text-center">{s.jenis_kelamin}</td>

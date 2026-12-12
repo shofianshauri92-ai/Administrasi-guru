@@ -173,8 +173,6 @@ export const StudentImportExportModal: React.FC<Props> = ({ open, initialMode, o
           VALID_STATUSES.find((s) => s.toLowerCase() === rawStatus.toLowerCase()) || 'Aktif';
 
         const errors: string[] = [];
-        if (!nis) errors.push('NIS wajib diisi');
-        if (!nisn) errors.push('NISN wajib diisi');
         if (!nama) errors.push('Nama lengkap wajib diisi');
         if (!rawJk || (!rawJk.startsWith('L') && !rawJk.startsWith('P'))) {
           errors.push('JK harus L atau P');
@@ -478,8 +476,8 @@ export const StudentImportExportModal: React.FC<Props> = ({ open, initialMode, o
                 Unggah berkas daftar siswa (.xlsx atau .csv)
               </p>
               <p className="mt-1 text-xs text-slate-600">
-                Kolom wajib: NIS, NISN, Nama Lengkap, dan Jenis Kelamin (L/P). Data yang sudah ada
-                tidak akan ditimpa tanpa persetujuan Anda.
+                Kolom wajib: Nama Lengkap dan Jenis Kelamin (L/P). NIS dan NISN bersifat opsional
+                (boleh dikosongkan). Data yang sudah ada tidak akan ditimpa tanpa persetujuan Anda.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
