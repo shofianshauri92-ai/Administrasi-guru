@@ -389,6 +389,19 @@ export const PengaturanPage: React.FC = () => {
     e.preventDefault();
     const clean = kelasForm.nama_kelas.trim();
     if (!clean) return;
+    const duplicate = db.KELAS.find(
+      (k) =>
+        k.id_kelas !== editingKelas?.id_kelas &&
+        k.tahun_pelajaran === kelasForm.tahun_pelajaran &&
+        k.nama_kelas.trim().toLowerCase() === clean.toLowerCase()
+    );
+    if (duplicate) {
+      pushToast(
+        'error',
+        `Kelas "${clean}" sudah terdaftar pada Tahun Pelajaran ${kelasForm.tahun_pelajaran}.`
+      );
+      return;
+    }
     const record: Kelas = { ...kelasForm, nama_kelas: clean, jurusan: kelasForm.jurusan.trim(), diperbarui_pada: nowTimestampID() };
     const next = editingKelas
       ? db.KELAS.map((k) => (k.id_kelas === editingKelas.id_kelas ? record : k))
@@ -512,6 +525,25 @@ export const PengaturanPage: React.FC = () => {
     }
     if (grading.nilaiMin >= grading.nilaiMax) {
       pushToast('error', 'Nilai minimum harus lebih kecil dari nilai maksimum.');
+      return;
+    }
+    if (grading.kkmDefault < grading.nilaiMin || grading.kkmDefault > grading.nilaiMax) {
+      pushToast(
+        'error',
+        `${grading.istilahKetuntasan} default harus berada di antara ${grading.nilaiMin} dan ${grading.nilaiMax}.`
+      );
+      return;
+    }
+    if (
+      grading.batasA > grading.nilaiMax ||
+      grading.batasC < grading.nilaiMin ||
+      grading.batasA < grading.batasB ||
+      grading.batasB < grading.batasC
+    ) {
+      pushToast(
+        'error',
+        `Urutan batas predikat harus valid (Batas A >= Batas B >= Batas C) dan berada dalam rentang ${grading.nilaiMin}–${grading.nilaiMax}.`
+      );
       return;
     }
     const verified: GradingConfig = { ...grading, sudahDikonfigurasi: true };
@@ -1203,7 +1235,12 @@ export const PengaturanPage: React.FC = () => {
                     min={0}
                     max={100}
                     value={grading[row.bk]}
-                    onChange={(e) => setGrading({ ...grading, [row.bk]: Number(e.target.value) || 0 })}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      const parsed = raw === '' ? 0 : Number(raw);
+                      if (!Number.isFinite(parsed)) return;
+                      setGrading({ ...grading, [row.bk]: Math.max(0, Math.min(100, parsed)) });
+                    }}
                     className="h-10 w-full rounded-lg border border-slate-300 pl-3 pr-8 text-right font-mono text-sm tabular-nums"
                   />
                   <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">
@@ -1243,9 +1280,12 @@ export const PengaturanPage: React.FC = () => {
                     min={0}
                     max={100}
                     value={grading.bobotLainnya}
-                    onChange={(e) =>
-                      setGrading({ ...grading, bobotLainnya: Number(e.target.value) || 0 })
-                    }
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      const parsed = raw === '' ? 0 : Number(raw);
+                      if (!Number.isFinite(parsed)) return;
+                      setGrading({ ...grading, bobotLainnya: Math.max(0, Math.min(100, parsed)) });
+                    }}
                     className="h-10 w-full rounded-lg border border-slate-300 pl-3 pr-8 text-right font-mono text-sm tabular-nums"
                   />
                   <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">
@@ -1288,7 +1328,12 @@ export const PengaturanPage: React.FC = () => {
               <input
                 type="number"
                 value={grading.kkmDefault}
-                onChange={(e) => setGrading({ ...grading, kkmDefault: Number(e.target.value) || 0 })}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  const parsed = raw === '' ? 0 : Number(raw);
+                  if (!Number.isFinite(parsed)) return;
+                  setGrading({ ...grading, kkmDefault: Math.max(0, parsed) });
+                }}
                 className={`${inputCls} font-mono tabular-nums`}
               />
             </div>
@@ -1297,7 +1342,12 @@ export const PengaturanPage: React.FC = () => {
               <input
                 type="number"
                 value={grading.nilaiMin}
-                onChange={(e) => setGrading({ ...grading, nilaiMin: Number(e.target.value) || 0 })}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  const parsed = raw === '' ? 0 : Number(raw);
+                  if (!Number.isFinite(parsed)) return;
+                  setGrading({ ...grading, nilaiMin: Math.max(0, parsed) });
+                }}
                 className={`${inputCls} font-mono tabular-nums`}
               />
             </div>
@@ -1306,7 +1356,12 @@ export const PengaturanPage: React.FC = () => {
               <input
                 type="number"
                 value={grading.nilaiMax}
-                onChange={(e) => setGrading({ ...grading, nilaiMax: Number(e.target.value) || 100 })}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  const parsed = raw === '' ? 0 : Number(raw);
+                  if (!Number.isFinite(parsed)) return;
+                  setGrading({ ...grading, nilaiMax: Math.max(0, parsed) });
+                }}
                 className={`${inputCls} font-mono tabular-nums`}
               />
             </div>
@@ -1318,7 +1373,12 @@ export const PengaturanPage: React.FC = () => {
               <input
                 type="number"
                 value={grading.batasA}
-                onChange={(e) => setGrading({ ...grading, batasA: Number(e.target.value) || 90 })}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  const parsed = raw === '' ? 0 : Number(raw);
+                  if (!Number.isFinite(parsed)) return;
+                  setGrading({ ...grading, batasA: Math.max(0, parsed) });
+                }}
                 className={`${inputCls} font-mono tabular-nums`}
               />
             </div>
@@ -1327,7 +1387,12 @@ export const PengaturanPage: React.FC = () => {
               <input
                 type="number"
                 value={grading.batasB}
-                onChange={(e) => setGrading({ ...grading, batasB: Number(e.target.value) || 80 })}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  const parsed = raw === '' ? 0 : Number(raw);
+                  if (!Number.isFinite(parsed)) return;
+                  setGrading({ ...grading, batasB: Math.max(0, parsed) });
+                }}
                 className={`${inputCls} font-mono tabular-nums`}
               />
             </div>
@@ -1336,7 +1401,12 @@ export const PengaturanPage: React.FC = () => {
               <input
                 type="number"
                 value={grading.batasC}
-                onChange={(e) => setGrading({ ...grading, batasC: Number(e.target.value) || 70 })}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  const parsed = raw === '' ? 0 : Number(raw);
+                  if (!Number.isFinite(parsed)) return;
+                  setGrading({ ...grading, batasC: Math.max(0, parsed) });
+                }}
                 className={`${inputCls} font-mono tabular-nums`}
               />
             </div>
@@ -1550,7 +1620,7 @@ export const PengaturanPage: React.FC = () => {
               <div className="min-w-0 flex-1">
                 <h2 className="text-base font-semibold text-[#0F2744]">Penyimpanan Lokal Perangkat</h2>
                 <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                  Seluruh 16 tabel administrasi, logo sekolah, akun pengguna terenkripsi, dan arsip
+                  Seluruh 17 tabel administrasi, logo sekolah, akun pengguna terenkripsi, dan arsip
                   cadangan disimpan langsung di perangkat ini tanpa koneksi internet atau layanan cloud.
                 </p>
               </div>
@@ -1575,7 +1645,7 @@ export const PengaturanPage: React.FC = () => {
                 <p className="mt-1 text-lg font-bold font-mono tabular-nums text-[#0F2744]">
                   {storageInfo.totalRecords.toLocaleString('id-ID')}
                 </p>
-                <p className="text-xs text-slate-500">Tersebar di 16 tabel aktif</p>
+                <p className="text-xs text-slate-500">Tersebar di 17 tabel aktif</p>
               </div>
               <div>
                 <p className="text-xs font-medium text-slate-500">Cadangan Terakhir</p>
@@ -1619,7 +1689,7 @@ export const PengaturanPage: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={downloadCurrentJsonBackup}
+                  onClick={() => void downloadCurrentJsonBackup()}
                   className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
                 >
                   <Download className="h-3.5 w-3.5" />
@@ -1706,7 +1776,7 @@ export const PengaturanPage: React.FC = () => {
               <div>
                 <h2 className="text-sm font-semibold text-red-700">Hapus Seluruh Data Perangkat</h2>
                 <p className="mt-0.5 text-xs text-slate-600">
-                  Mengosongkan seluruh 16 tabel, logo sekolah, akun pengguna, dan arsip cadangan
+                  Mengosongkan seluruh 17 tabel, logo sekolah, akun pengguna, dan arsip cadangan
                   lokal pada browser ini secara permanen.
                 </p>
               </div>
@@ -1755,24 +1825,42 @@ export const PengaturanPage: React.FC = () => {
           actions={
             <button
               type="button"
-              onClick={() =>
-                exportRowsToExcel(
-                  `Log_Aktivitas_${formatDateID(todayISO()).replace(/\//g, '-')}`,
-                  'LOG_AKTIVITAS',
-                  ['Tanggal', 'Waktu', 'Email', 'Nama', 'Peran', 'Modul', 'Jenis', 'Aktivitas', 'Detail'],
-                  filteredLogs.map((l) => [
-                    formatDateID(l.tanggal),
-                    l.waktu,
-                    l.email_pengguna,
-                    l.nama_pengguna,
-                    l.peran,
-                    l.modul,
-                    l.jenis_perubahan,
-                    l.aktivitas,
-                    l.detail,
-                  ])
-                )
-              }
+              onClick={async () => {
+                try {
+                  const res = await exportRowsToExcel(
+                    `Log_Aktivitas_${formatDateID(todayISO()).replace(/\//g, '-')}`,
+                    'LOG_AKTIVITAS',
+                    ['Tanggal', 'Waktu', 'Email', 'Nama', 'Peran', 'Modul', 'Jenis', 'Aktivitas', 'Detail'],
+                    filteredLogs.map((l) => [
+                      formatDateID(l.tanggal),
+                      l.waktu,
+                      l.email_pengguna,
+                      l.nama_pengguna,
+                      l.peran,
+                      l.modul,
+                      l.jenis_perubahan,
+                      l.aktivitas,
+                      l.detail,
+                    ])
+                  );
+                  if (res.canceled) return;
+                  if (!res.ok) {
+                    pushToast('error', res.error || 'Gagal mengekspor log aktivitas.');
+                    return;
+                  }
+                  pushToast(
+                    'success',
+                    res.method === 'android' || res.method === 'desktop'
+                      ? `Log aktivitas tersimpan di: ${res.location}`
+                      : 'Log aktivitas berhasil diekspor ke Excel.'
+                  );
+                } catch (err) {
+                  pushToast(
+                    'error',
+                    err instanceof Error ? err.message : 'Gagal mengekspor log aktivitas.'
+                  );
+                }
+              }}
               className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
               <Download className="h-4 w-4" />

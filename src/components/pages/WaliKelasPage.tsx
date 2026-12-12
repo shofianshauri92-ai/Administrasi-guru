@@ -299,10 +299,10 @@ export const WaliKelasPage: React.FC = () => {
           {db.KELAS.length === 0 && (
             <button
               type="button"
-              onClick={() => setActivePage('pengaturan')}
+              onClick={() => setActivePage('kelas')}
               className="font-semibold text-[#2563EB] hover:underline"
             >
-              Daftar Kelas di Pengaturan
+              Data Kelas / Rombel
             </button>
           )}{' '}
           sudah diisi sebelum menambahkan penugasan wali kelas.

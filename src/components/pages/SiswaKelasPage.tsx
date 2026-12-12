@@ -446,33 +446,51 @@ export const SiswaKelasPage: React.FC = () => {
 
   const handlePrintRoster = async () => {
     if (!activeKelas) return;
-    await exportReportToPDF({
-      filename: `Daftar_Siswa_${activeKelas.nama_kelas.replace(/\s+/g, '_')}.pdf`,
-      title: `Daftar Siswa Kelas ${activeKelas.nama_kelas}`,
-      subtitle: `${activeKelas.jenjang} Tingkat ${activeKelas.tingkat}${
-        activeKelas.jurusan ? ` · ${activeKelas.jurusan}` : ''
-      } · Tahun Pelajaran ${tahun}`,
-      orientation: 'portrait',
-      sekolah,
-      logoSrc: logoBlobUrl,
-      reportConfig: settings.report,
-      headers: ['No', 'NIS', 'NISN', 'Nama Lengkap', 'JK', 'Tempat, Tgl Lahir', 'No HP Ortu'],
-      rows: roster.map((s, i) => [
-        i + 1,
-        s.nis,
-        s.nisn,
-        s.nama_lengkap,
-        s.jenis_kelamin,
-        `${s.tempat_lahir || '-'}, ${formatDateID(s.tanggal_lahir)}`,
-        s.no_hp_ortu || '-',
-      ]),
-      numericColumns: [0],
-      summaryLines: [`Total Siswa: ${roster.length}  (Laki-laki: ${countL}, Perempuan: ${countP})`],
-      rightSignerTitle: `Wali Kelas ${activeKelas.nama_kelas}`,
-      rightSignerName: waliKelasName?.nama_lengkap,
-      rightSignerNip: waliKelasName?.nip,
-      printedBy: currentUserRecord?.nama_lengkap,
-    });
+    try {
+      const res = await exportReportToPDF({
+        filename: `Daftar_Siswa_${activeKelas.nama_kelas.replace(/\s+/g, '_')}.pdf`,
+        title: `Daftar Siswa Kelas ${activeKelas.nama_kelas}`,
+        subtitle: `${activeKelas.jenjang} Tingkat ${activeKelas.tingkat}${
+          activeKelas.jurusan ? ` · ${activeKelas.jurusan}` : ''
+        } · Tahun Pelajaran ${tahun}`,
+        orientation: 'portrait',
+        sekolah,
+        logoSrc: logoBlobUrl,
+        reportConfig: settings.report,
+        headers: ['No', 'NIS', 'NISN', 'Nama Lengkap', 'JK', 'Tempat, Tgl Lahir', 'No HP Ortu'],
+        rows: roster.map((s, i) => [
+          i + 1,
+          s.nis || '-',
+          s.nisn || '-',
+          s.nama_lengkap,
+          s.jenis_kelamin,
+          `${s.tempat_lahir || '-'}, ${formatDateID(s.tanggal_lahir)}`,
+          s.no_hp_ortu || '-',
+        ]),
+        numericColumns: [0],
+        summaryLines: [`Total Siswa: ${roster.length}  (Laki-laki: ${countL}, Perempuan: ${countP})`],
+        rightSignerTitle: `Wali Kelas ${activeKelas.nama_kelas}`,
+        rightSignerName: waliKelasName?.nama_lengkap,
+        rightSignerNip: waliKelasName?.nip,
+        printedBy: currentUserRecord?.nama_lengkap,
+      });
+      if (res.canceled) return;
+      if (!res.ok) {
+        pushToast('error', res.error || 'Gagal membuat dokumen PDF daftar siswa kelas.');
+        return;
+      }
+      pushToast(
+        'success',
+        res.method === 'android' || res.method === 'desktop'
+          ? `Dokumen PDF tersimpan di: ${res.location}`
+          : 'Dokumen PDF daftar siswa kelas mulai diunduh.'
+      );
+    } catch (err) {
+      pushToast(
+        'error',
+        err instanceof Error ? err.message : 'Gagal membuat dokumen PDF daftar siswa kelas.'
+      );
+    }
   };
 
   return (
@@ -814,7 +832,7 @@ export const SiswaKelasPage: React.FC = () => {
                     <div className="min-w-0">
                       <p className="font-medium text-slate-900 truncate">{s.nama_lengkap}</p>
                       <p className="text-xs font-mono tabular-nums text-slate-500">
-                        NIS {s.nis} · {s.jenis_kelamin}
+                        {s.nis ? `NIS ${s.nis}` : 'Tanpa NIS'} · {s.jenis_kelamin}
                       </p>
                     </div>
                   </div>
@@ -833,7 +851,13 @@ export const SiswaKelasPage: React.FC = () => {
         open={Boolean(transferTarget)}
         onClose={() => setTransferTarget(null)}
         title="Pindahkan Siswa ke Kelas Lain"
-        subtitle={transferTarget ? `${transferTarget.nama_lengkap} · NIS ${transferTarget.nis}` : ''}
+        subtitle={
+          transferTarget
+            ? `${transferTarget.nama_lengkap} · ${
+                transferTarget.nis ? `NIS ${transferTarget.nis}` : 'Tanpa NIS'
+              }`
+            : ''
+        }
         size="md"
         footer={
           <>

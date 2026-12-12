@@ -13,6 +13,7 @@ jobs:
     env:
       CI: 'true'
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      ELECTRON_BUILDER_ALLOW_UNRESOLVED_DEPENDENCIES: 'true'
     steps:
       - name: Checkout kode sumber
         uses: actions/checkout@v4
@@ -89,9 +90,7 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Instal Capacitor Android
-        run: |
-          npm install --no-audit --no-fund @capacitor/core@7.6.11 @capacitor/android@7.6.11
-          npm install -D --no-audit --no-fund @capacitor/cli@7.6.11
+        run: npm install --no-audit --no-fund --legacy-peer-deps @capacitor/core@7.6.11 @capacitor/android@7.6.11 @capacitor/cli@7.6.11
 
       - name: Build aset offline
         run: npm run build

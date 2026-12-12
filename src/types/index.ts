@@ -14,6 +14,7 @@ export type SheetName =
   | 'NILAI_PSAT'
   | 'NILAI_ASAS'
   | 'REKAP_NILAI'
+  | 'PERANGKAT_PEMBELAJARAN'
   | 'LOG_AKTIVITAS';
 
 export type RegistrableRole =
@@ -29,6 +30,17 @@ export type Gender = 'L' | 'P';
 export type AttendanceCode = 'H' | 'S' | 'I' | 'A' | 'T';
 export type StudentStatus = 'Aktif' | 'Lulus' | 'Pindah' | 'Nonaktif';
 export type ActiveStatus = 'Aktif' | 'Nonaktif';
+export type JenisPerangkat =
+  | 'Modul Ajar / RPP'
+  | 'ATP / Silabus'
+  | 'Capaian Pembelajaran (CP)'
+  | 'Program Tahunan (Prota)'
+  | 'Program Semester (Promes)'
+  | 'KKTP / KKM'
+  | 'LKPD / Bahan Ajar'
+  | 'Instrumen Asesmen'
+  | 'Lainnya';
+export type StatusPerangkat = 'Draf' | 'Siap Digunakan' | 'Disahkan' | 'Arsip';
 
 export type NavPage =
   | 'dashboard'
@@ -40,6 +52,7 @@ export type NavPage =
   | 'siswa_kelas'
   | 'absensi'
   | 'penilaian'
+  | 'perangkat'
   | 'laporan'
   | 'pengaturan';
 
@@ -266,6 +279,34 @@ export interface RekapNilai {
   diperbarui_pada: string;
 }
 
+export interface PerangkatPembelajaran {
+  id_perangkat: string;
+  tahun_pelajaran: string;
+  semester: SemesterType;
+  jenis_perangkat: JenisPerangkat;
+  judul: string;
+  id_mapel: string;
+  tingkat: string;
+  id_kelas: string;
+  id_guru: string;
+  fase: string;
+  alokasi_waktu: string;
+  pertemuan_ke: string;
+  tujuan_pembelajaran: string;
+  materi_pokok: string;
+  kegiatan_pembelajaran: string;
+  asesmen: string;
+  media_sumber: string;
+  catatan: string;
+  status: StatusPerangkat;
+  lampiran_id: string;
+  lampiran_nama: string;
+  lampiran_mime: string;
+  lampiran_ukuran: string;
+  dibuat_pada: string;
+  diperbarui_pada: string;
+}
+
 export interface LogAktivitas {
   id_log: string;
   tanggal: string;
@@ -295,6 +336,7 @@ export interface SchoolDatabase {
   NILAI_PSAT: NilaiUjian[];
   NILAI_ASAS: NilaiUjian[];
   REKAP_NILAI: RekapNilai[];
+  PERANGKAT_PEMBELAJARAN: PerangkatPembelajaran[];
   LOG_AKTIVITAS: LogAktivitas[];
 }
 

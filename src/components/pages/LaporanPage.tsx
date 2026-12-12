@@ -270,7 +270,7 @@ export const LaporanPage: React.FC = () => {
           );
         rows = items.map((x, i) => [
           i + 1,
-          x.s.nis,
+          x.s.nis || '-',
           x.s.nama_lengkap,
           kelasMap.get(x.s.id_kelas) || '-',
           x.H,
@@ -551,7 +551,7 @@ export const LaporanPage: React.FC = () => {
   const handleDownloadPdf = async () => {
     setExportingPdf(true);
     try {
-      await exportReportToPDF({
+      const res = await exportReportToPDF({
         filename: `${report.title.replace(/[^a-zA-Z0-9]+/g, '_')}_${formatDateID(todayISO()).replace(/\//g, '-')}.pdf`,
         title: report.title,
         subtitle: report.subtitle,
@@ -568,20 +568,46 @@ export const LaporanPage: React.FC = () => {
         rightSignerNip: report.rightSignerNip,
         printedBy: currentUserRecord?.nama_lengkap,
       });
-      pushToast('success', 'Dokumen PDF A4 berhasil diunduh.');
+      if (res.canceled) return;
+      if (!res.ok) {
+        pushToast('error', res.error || 'Gagal mengunduh dokumen PDF.');
+        return;
+      }
+      pushToast(
+        'success',
+        res.method === 'android' || res.method === 'desktop'
+          ? `Dokumen PDF tersimpan di: ${res.location}`
+          : 'Dokumen PDF A4 berhasil diunduh.'
+      );
+    } catch (err) {
+      pushToast('error', err instanceof Error ? err.message : 'Gagal membuat dokumen PDF.');
     } finally {
       setExportingPdf(false);
     }
   };
 
-  const handleExportExcel = () => {
-    exportRowsToExcel(
-      `${report.title.replace(/[^a-zA-Z0-9]+/g, '_')}_${formatDateID(todayISO()).replace(/\//g, '-')}`,
-      'LAPORAN',
-      report.headers,
-      report.rows
-    );
-    pushToast('success', 'Laporan berhasil diekspor ke Excel.');
+  const handleExportExcel = async () => {
+    try {
+      const res = await exportRowsToExcel(
+        `${report.title.replace(/[^a-zA-Z0-9]+/g, '_')}_${formatDateID(todayISO()).replace(/\//g, '-')}`,
+        'LAPORAN',
+        report.headers,
+        report.rows
+      );
+      if (res.canceled) return;
+      if (!res.ok) {
+        pushToast('error', res.error || 'Gagal mengekspor laporan ke Excel.');
+        return;
+      }
+      pushToast(
+        'success',
+        res.method === 'android' || res.method === 'desktop'
+          ? `Laporan Excel tersimpan di: ${res.location}`
+          : 'Laporan berhasil diekspor ke Excel.'
+      );
+    } catch (err) {
+      pushToast('error', err instanceof Error ? err.message : 'Gagal mengekspor laporan ke Excel.');
+    }
   };
 
   const city = settings.report.kotaCetak || sekolah.kabupaten_kota || 'Tempat';
@@ -606,7 +632,7 @@ export const LaporanPage: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={handleExportExcel}
+            onClick={() => void handleExportExcel()}
             className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
           >
             <Download className="h-4 w-4" />
@@ -768,7 +794,8 @@ export const LaporanPage: React.FC = () => {
                   <option value="">Semua Siswa</option>
                   {visibleStudents.map((s) => (
                     <option key={s.id_siswa} value={s.id_siswa}>
-                      {s.nis} — {s.nama_lengkap}
+                      {s.nis ? `${s.nis} — ` : ''}
+                      {s.nama_lengkap}
                     </option>
                   ))}
                 </select>

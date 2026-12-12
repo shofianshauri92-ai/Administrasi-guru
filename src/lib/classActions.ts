@@ -46,6 +46,13 @@ export function buildDeleteClassesPayload(
     return { ...u, kelas_diampu_ids: joinIds(filtered), diperbarui_pada: now };
   });
 
+  let perangkatChanged = false;
+  const nextPerangkat = db.PERANGKAT_PEMBELAJARAN.map((p) => {
+    if (!targetIds.has(p.id_kelas)) return p;
+    perangkatChanged = true;
+    return { ...p, id_kelas: '', diperbarui_pada: now };
+  });
+
   const nextKelas = db.KELAS.filter((k) => !targetIds.has(k.id_kelas));
 
   const updates: Partial<{ [K in SheetName]: SchoolDatabase[K] }> = {
@@ -60,6 +67,9 @@ export function buildDeleteClassesPayload(
   }
   if (usersChanged) {
     updates.PENGGUNA = nextPengguna;
+  }
+  if (perangkatChanged) {
+    updates.PERANGKAT_PEMBELAJARAN = nextPerangkat;
   }
 
   const isSingle = targets.length === 1;

@@ -292,7 +292,7 @@ export const AbsensiPage: React.FC = () => {
         const entry = draft[s.id_siswa] || { status: 'H' as AttendanceCode, keterangan: '' };
         return [
           i + 1,
-          s.nis,
+          s.nis || '-',
           s.nama_lengkap,
           s.jenis_kelamin,
           `${entry.status} (${ATTENDANCE_LABELS[entry.status]})`,
@@ -319,7 +319,7 @@ export const AbsensiPage: React.FC = () => {
       headers = ['No', 'NIS', 'Nama Lengkap', 'Kelas', 'H', 'S', 'I', 'A', 'T', 'Kehadiran (%)'];
       rows = frequentAbsent.map((r, i) => [
         i + 1,
-        r.siswa.nis,
+        r.siswa.nis || '-',
         r.siswa.nama_lengkap,
         r.kelas,
         r.H,
@@ -339,7 +339,7 @@ export const AbsensiPage: React.FC = () => {
       headers = ['No', 'NIS', 'Nama Lengkap', 'JK', 'H', 'S', 'I', 'A', 'T', 'Total', 'Hadir (%)'];
       rows = siswaRecap.map((r, i) => [
         i + 1,
-        r.siswa.nis,
+        r.siswa.nis || '-',
         r.siswa.nama_lengkap,
         r.siswa.jenis_kelamin,
         r.H,
@@ -353,21 +353,35 @@ export const AbsensiPage: React.FC = () => {
     }
 
     const baseName = `${title.replace(/[^a-zA-Z0-9]+/g, '_')}_${formatDateID(todayISO()).replace(/\//g, '-')}`;
-    if (kind === 'xlsx') {
-      exportRowsToExcel(baseName, 'ABSENSI', headers, rows);
-    } else {
-      await exportReportToPDF({
-        filename: `${baseName}.pdf`,
-        title,
-        period,
-        orientation: 'portrait',
-        sekolah,
-        logoSrc: logoBlobUrl,
-        reportConfig: settings.report,
-        headers,
-        rows,
-        printedBy: currentUserRecord?.nama_lengkap,
-      });
+    try {
+      const res =
+        kind === 'xlsx'
+          ? await exportRowsToExcel(baseName, 'ABSENSI', headers, rows)
+          : await exportReportToPDF({
+              filename: `${baseName}.pdf`,
+              title,
+              period,
+              orientation: 'portrait',
+              sekolah,
+              logoSrc: logoBlobUrl,
+              reportConfig: settings.report,
+              headers,
+              rows,
+              printedBy: currentUserRecord?.nama_lengkap,
+            });
+      if (res.canceled) return;
+      if (!res.ok) {
+        pushToast('error', res.error || 'Gagal mengekspor data absensi.');
+        return;
+      }
+      pushToast(
+        'success',
+        res.method === 'android' || res.method === 'desktop'
+          ? `Berkas absensi tersimpan di: ${res.location}`
+          : `Berkas ${kind === 'xlsx' ? 'Excel' : 'PDF'} absensi mulai diunduh.`
+      );
+    } catch (err) {
+      pushToast('error', err instanceof Error ? err.message : 'Gagal mengekspor data absensi.');
     }
   };
 
@@ -599,7 +613,7 @@ export const AbsensiPage: React.FC = () => {
                             {idx + 1}
                           </td>
                           <td className="px-4 py-2 font-mono text-xs tabular-nums text-slate-600">
-                            {s.nis}
+                            {s.nis || '-'}
                           </td>
                           <td className="px-4 py-2 font-medium text-[#0F2744]">{s.nama_lengkap}</td>
                           <td className="px-3 py-2 text-center text-xs text-slate-600">
@@ -724,7 +738,7 @@ export const AbsensiPage: React.FC = () => {
                     <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-500">
                       {i + 1}
                     </td>
-                    <td className="px-4 py-2.5 font-mono text-xs tabular-nums">{r.siswa.nis}</td>
+                    <td className="px-4 py-2.5 font-mono text-xs tabular-nums">{r.siswa.nis || '-'}</td>
                     <td className="px-4 py-2.5 font-semibold text-[#0F2744]">{r.siswa.nama_lengkap}</td>
                     <td className="px-4 py-2.5 text-slate-700">{r.kelas}</td>
                     <td className="px-4 py-2.5 text-right font-mono tabular-nums">{r.H}</td>
@@ -772,7 +786,7 @@ export const AbsensiPage: React.FC = () => {
                     <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-500">
                       {i + 1}
                     </td>
-                    <td className="px-4 py-2.5 font-mono text-xs tabular-nums">{r.siswa.nis}</td>
+                    <td className="px-4 py-2.5 font-mono text-xs tabular-nums">{r.siswa.nis || '-'}</td>
                     <td className="px-4 py-2.5 font-medium text-[#0F2744]">{r.siswa.nama_lengkap}</td>
                     <td className="px-4 py-2.5 text-center text-xs">{r.siswa.jenis_kelamin}</td>
                     <td className="px-4 py-2.5 text-right font-mono tabular-nums text-emerald-700">{r.H}</td>

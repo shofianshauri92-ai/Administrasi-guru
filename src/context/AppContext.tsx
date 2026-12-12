@@ -80,6 +80,7 @@ const VALID_NAV_PAGES: readonly NavPage[] = [
   'siswa_kelas',
   'absensi',
   'penilaian',
+  'perangkat',
   'laporan',
   'pengaturan',
 ];
@@ -205,7 +206,7 @@ interface AppContextValue {
   removeSchoolLogo: () => Promise<boolean>;
 
   runLocalBackup: () => Promise<LocalBackupSummary | null>;
-  downloadCurrentJsonBackup: () => void;
+  downloadCurrentJsonBackup: () => Promise<boolean>;
   exportSingleBackup: (id: string) => Promise<boolean>;
   restoreLocalBackup: (id: string, name: string) => Promise<boolean>;
   removeLocalBackup: (id: string, name: string) => Promise<boolean>;
@@ -1098,7 +1099,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const accepted = await confirm({
       title: 'Simpan Cadangan di Perangkat',
       message:
-        'Salinan lengkap seluruh 16 tabel data beserta logo sekolah akan disimpan sebagai titik pemulihan di penyimpanan perangkat ini.',
+        'Salinan lengkap seluruh 17 tabel data beserta logo sekolah akan disimpan sebagai titik pemulihan di penyimpanan perangkat ini.',
       confirmLabel: 'Simpan Cadangan',
       cancelLabel: 'Batal',
     });
@@ -1137,10 +1138,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [confirm, currentUserRecord, isMutating, persistDatabase, pushToast, sekolah.nama_sekolah, settings]);
 
-  const downloadCurrentJsonBackup = useCallback(() => {
-    const { filename, json } = buildBackupPayload(dbRef.current, sekolah.nama_sekolah, logoRef.current);
-    downloadJsonFile(filename, json);
-    pushToast('success', `File cadangan "${filename}" mulai diunduh.`);
+  const downloadCurrentJsonBackup = useCallback(async (): Promise<boolean> => {
+    try {
+      const { filename, json } = buildBackupPayload(
+        dbRef.current,
+        sekolah.nama_sekolah,
+        logoRef.current
+      );
+      const res = await downloadJsonFile(filename, json);
+      if (res.canceled) return false;
+      if (!res.ok) {
+        pushToast('error', res.error || 'Gagal mengunduh file cadangan JSON.');
+        return false;
+      }
+      pushToast(
+        'success',
+        res.method === 'android' || res.method === 'desktop'
+          ? `File cadangan tersimpan di: ${res.location}`
+          : `File cadangan "${filename}" mulai diunduh.`
+      );
+      return true;
+    } catch (err) {
+      pushToast('error', err instanceof Error ? err.message : 'Gagal mengunduh cadangan.');
+      return false;
+    }
   }, [pushToast, sekolah.nama_sekolah]);
 
   const exportSingleBackup = useCallback(
@@ -1152,8 +1173,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           snapshot.data.SEKOLAH[0]?.nama_sekolah || sekolah.nama_sekolah,
           snapshot.logoDataUrl
         );
-        downloadJsonFile(snapshot.name, json);
-        pushToast('success', `Cadangan "${snapshot.name}" mulai diunduh.`);
+        const res = await downloadJsonFile(snapshot.name, json);
+        if (res.canceled) return false;
+        if (!res.ok) {
+          pushToast('error', res.error || 'Gagal mengunduh file cadangan JSON.');
+          return false;
+        }
+        pushToast(
+          'success',
+          res.method === 'android' || res.method === 'desktop'
+            ? `Cadangan tersimpan di: ${res.location}`
+            : `Cadangan "${snapshot.name}" mulai diunduh.`
+        );
         return true;
       } catch (err) {
         pushToast('error', err instanceof Error ? err.message : 'Gagal mengunduh cadangan.');
@@ -1224,7 +1255,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!isAdmin || isMutating) return false;
       const accepted = await confirm({
         title: 'Pulihkan Data dari Cadangan',
-        message: `Seluruh isi 16 tabel data saat ini akan diganti dengan cadangan "${name}". Tindakan ini tidak dapat dibatalkan.`,
+        message: `Seluruh isi 17 tabel data saat ini akan diganti dengan cadangan "${name}". Tindakan ini tidak dapat dibatalkan.`,
         details: [
           'Disarankan menyimpan atau mengunduh cadangan terbaru terlebih dahulu.',
           'Akun Administrator Anda tetap dipertahankan jika tidak terdapat di dalam arsip.',
@@ -1328,7 +1359,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const accepted = await confirm({
       title: 'Hapus Seluruh Data di Perangkat',
       message:
-        'Semua 16 tabel data sekolah, logo, akun pengguna, log aktivitas, dan arsip cadangan lokal di browser ini akan dihapus permanen.',
+        'Semua 17 tabel data sekolah, logo, akun pengguna, log aktivitas, dan arsip cadangan lokal di browser ini akan dihapus permanen.',
       details: [
         'Pastikan Anda telah mengunduh file cadangan (.json) terlebih dahulu jika data masih dibutuhkan.',
         'Setelah dihapus, aplikasi akan kembali ke halaman pengaturan awal sekolah.',

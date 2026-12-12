@@ -4,16 +4,27 @@ import { createEmptyDatabase, SHEET_NAMES, SHEET_SCHEMAS } from './schema';
 import { generateUniqueId, nowTimestampID } from './utils';
 
 const DB_NAME = 'sistem_administrasi_guru_db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_KV = 'kv';
 const STORE_LOGOS = 'logos';
 const STORE_BACKUPS = 'backups';
+const STORE_DOCUMENTS = 'documents';
 const DB_KEY = 'school_db';
 const LOGO_KEY = 'school_logo';
 
 const LS_DB_KEY = 'sag_local_db_v1';
 const LS_LOGO_KEY = 'sag_local_logo_v1';
 const LS_BACKUPS_KEY = 'sag_local_backups_v1';
+const LS_DOCUMENTS_KEY = 'sag_local_documents_v1';
+
+export interface StoredDocumentFile {
+  id: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  dataUrl: string;
+  updatedAt: string;
+}
 
 interface StoredLogoRecord {
   id: string;
@@ -82,6 +93,9 @@ function openDatabase(): Promise<IDBDatabase | null> {
         if (!db.objectStoreNames.contains(STORE_BACKUPS)) {
           db.createObjectStore(STORE_BACKUPS, { keyPath: 'id' });
         }
+        if (!db.objectStoreNames.contains(STORE_DOCUMENTS)) {
+          db.createObjectStore(STORE_DOCUMENTS, { keyPath: 'id' });
+        }
       };
       request.onsuccess = () => {
         activeEngine = 'indexeddb';
@@ -93,14 +107,17 @@ function openDatabase(): Promise<IDBDatabase | null> {
         resolve(db);
       };
       request.onerror = () => {
+        dbPromise = null;
         activeEngine = 'localstorage';
         resolve(null);
       };
       request.onblocked = () => {
+        dbPromise = null;
         activeEngine = 'localstorage';
         resolve(null);
       };
     } catch {
+      dbPromise = null;
       activeEngine = 'localstorage';
       resolve(null);
     }
@@ -176,7 +193,7 @@ function safeWriteLocalStorage(key: string, value: unknown): void {
 
 export async function loadLocalDatabase(): Promise<SchoolDatabase> {
   const db = await openDatabase();
-  if (db) {
+  if (db && db.objectStoreNames.contains(STORE_KV)) {
     try {
       const tx = db.transaction(STORE_KV, 'readonly');
       const stored = await idbRequest<unknown>(tx.objectStore(STORE_KV).get(DB_KEY));
@@ -195,7 +212,7 @@ export async function loadLocalDatabase(): Promise<SchoolDatabase> {
 export async function saveLocalDatabase(data: SchoolDatabase): Promise<void> {
   const normalized = normalizeDatabase(data);
   const db = await openDatabase();
-  if (db) {
+  if (db && db.objectStoreNames.contains(STORE_KV)) {
     try {
       const tx = db.transaction(STORE_KV, 'readwrite');
       tx.objectStore(STORE_KV).put(normalized, DB_KEY);
@@ -222,7 +239,7 @@ export async function saveLocalLogo(
     updatedAt: nowTimestampID(),
   };
   const db = await openDatabase();
-  if (db) {
+  if (db && db.objectStoreNames.contains(STORE_LOGOS)) {
     try {
       const tx = db.transaction(STORE_LOGOS, 'readwrite');
       tx.objectStore(STORE_LOGOS).put(record);
@@ -238,7 +255,7 @@ export async function saveLocalLogo(
 
 export async function loadLocalLogo(): Promise<string | null> {
   const db = await openDatabase();
-  if (db) {
+  if (db && db.objectStoreNames.contains(STORE_LOGOS)) {
     try {
       const tx = db.transaction(STORE_LOGOS, 'readonly');
       const stored = await idbRequest<StoredLogoRecord | undefined>(
@@ -255,7 +272,7 @@ export async function loadLocalLogo(): Promise<string | null> {
 
 export async function deleteLocalLogo(): Promise<void> {
   const db = await openDatabase();
-  if (db) {
+  if (db && db.objectStoreNames.contains(STORE_LOGOS)) {
     try {
       const tx = db.transaction(STORE_LOGOS, 'readwrite');
       tx.objectStore(STORE_LOGOS).delete(LOGO_KEY);
@@ -364,7 +381,7 @@ export async function createLocalBackup(
   };
 
   const db = await openDatabase();
-  if (db) {
+  if (db && db.objectStoreNames.contains(STORE_BACKUPS)) {
     try {
       const tx = db.transaction(STORE_BACKUPS, 'readwrite');
       tx.objectStore(STORE_BACKUPS).put(record);
@@ -393,7 +410,7 @@ export async function createLocalBackup(
 
 export async function listLocalBackups(): Promise<LocalBackupSummary[]> {
   const db = await openDatabase();
-  if (db) {
+  if (db && db.objectStoreNames.contains(STORE_BACKUPS)) {
     try {
       const tx = db.transaction(STORE_BACKUPS, 'readonly');
       const all = await idbRequest<StoredBackupRecord[]>(tx.objectStore(STORE_BACKUPS).getAll());
@@ -425,7 +442,7 @@ export async function getLocalBackup(
   id: string
 ): Promise<{ name: string; data: SchoolDatabase; logoDataUrl: string | null }> {
   const db = await openDatabase();
-  if (db) {
+  if (db && db.objectStoreNames.contains(STORE_BACKUPS)) {
     try {
       const tx = db.transaction(STORE_BACKUPS, 'readonly');
       const found = await idbRequest<StoredBackupRecord | undefined>(
@@ -455,7 +472,7 @@ export async function getLocalBackup(
 
 export async function deleteLocalBackup(id: string): Promise<void> {
   const db = await openDatabase();
-  if (db) {
+  if (db && db.objectStoreNames.contains(STORE_BACKUPS)) {
     try {
       const tx = db.transaction(STORE_BACKUPS, 'readwrite');
       tx.objectStore(STORE_BACKUPS).delete(id);
@@ -476,11 +493,14 @@ export async function clearAllLocalData(): Promise<void> {
   const db = await openDatabase();
   if (db) {
     try {
-      const tx = db.transaction([STORE_KV, STORE_LOGOS, STORE_BACKUPS], 'readwrite');
-      tx.objectStore(STORE_KV).clear();
-      tx.objectStore(STORE_LOGOS).clear();
-      tx.objectStore(STORE_BACKUPS).clear();
-      await idbTransactionDone(tx);
+      const stores = [STORE_KV, STORE_LOGOS, STORE_BACKUPS, STORE_DOCUMENTS].filter((s) =>
+        db.objectStoreNames.contains(s)
+      );
+      if (stores.length > 0) {
+        const tx = db.transaction(stores, 'readwrite');
+        stores.forEach((s) => tx.objectStore(s).clear());
+        await idbTransactionDone(tx);
+      }
     } catch {
       // also clear localStorage fallback below
     }
@@ -489,8 +509,114 @@ export async function clearAllLocalData(): Promise<void> {
     window.localStorage.removeItem(LS_DB_KEY);
     window.localStorage.removeItem(LS_LOGO_KEY);
     window.localStorage.removeItem(LS_BACKUPS_KEY);
+    window.localStorage.removeItem(LS_DOCUMENTS_KEY);
   } catch {
     // ignore storage removal failure
+  }
+}
+
+export async function saveLocalDocumentFile(input: {
+  id?: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  dataUrl: string;
+}): Promise<StoredDocumentFile> {
+  const record: StoredDocumentFile = {
+    id: input.id || generateUniqueId('DOC'),
+    name: input.name,
+    mimeType: input.mimeType || 'application/octet-stream',
+    sizeBytes: input.sizeBytes,
+    dataUrl: input.dataUrl,
+    updatedAt: nowTimestampID(),
+  };
+
+  const db = await openDatabase();
+  if (db && db.objectStoreNames.contains(STORE_DOCUMENTS)) {
+    try {
+      const tx = db.transaction(STORE_DOCUMENTS, 'readwrite');
+      tx.objectStore(STORE_DOCUMENTS).put(record);
+      await idbTransactionDone(tx);
+      return record;
+    } catch {
+      activeEngine = 'localstorage';
+    }
+  }
+
+  const existing = safeReadLocalStorage<Record<string, StoredDocumentFile>>(LS_DOCUMENTS_KEY, {});
+  existing[record.id] = record;
+  safeWriteLocalStorage(LS_DOCUMENTS_KEY, existing);
+  return record;
+}
+
+export async function loadLocalDocumentFile(id: string): Promise<StoredDocumentFile | null> {
+  if (!id) return null;
+  const db = await openDatabase();
+  if (db && db.objectStoreNames.contains(STORE_DOCUMENTS)) {
+    try {
+      const tx = db.transaction(STORE_DOCUMENTS, 'readonly');
+      const found = await idbRequest<StoredDocumentFile | undefined>(
+        tx.objectStore(STORE_DOCUMENTS).get(id)
+      );
+      return found || null;
+    } catch {
+      activeEngine = 'localstorage';
+    }
+  }
+  const existing = safeReadLocalStorage<Record<string, StoredDocumentFile>>(LS_DOCUMENTS_KEY, {});
+  return existing[id] || null;
+}
+
+export async function deleteLocalDocumentFile(id: string): Promise<void> {
+  if (!id) return;
+  const db = await openDatabase();
+  if (db && db.objectStoreNames.contains(STORE_DOCUMENTS)) {
+    try {
+      const tx = db.transaction(STORE_DOCUMENTS, 'readwrite');
+      tx.objectStore(STORE_DOCUMENTS).delete(id);
+      await idbTransactionDone(tx);
+      return;
+    } catch {
+      activeEngine = 'localstorage';
+    }
+  }
+  const existing = safeReadLocalStorage<Record<string, StoredDocumentFile>>(LS_DOCUMENTS_KEY, {});
+  if (existing[id]) {
+    delete existing[id];
+    safeWriteLocalStorage(LS_DOCUMENTS_KEY, existing);
+  }
+}
+
+export function dataUrlToBlob(dataUrl: string, fallbackMime = 'application/octet-stream'): Blob {
+  const commaIdx = dataUrl.indexOf(',');
+  if (commaIdx < 0) {
+    return new Blob([dataUrl], { type: fallbackMime });
+  }
+  const header = dataUrl.slice(0, commaIdx);
+  const payload = dataUrl.slice(commaIdx + 1);
+  const isBase64 = /;base64/i.test(header);
+  const mimeMatch = /^data:([^;,]+)/i.exec(header);
+  const mime = mimeMatch?.[1]?.trim() || fallbackMime;
+
+  if (!isBase64) {
+    try {
+      return new Blob([decodeURIComponent(payload)], { type: mime });
+    } catch {
+      return new Blob([payload], { type: mime });
+    }
+  }
+
+  try {
+    const cleanBase64 = payload.replace(/\s+/g, '');
+    const binary = atob(cleanBase64);
+    const len = binary.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return new Blob([bytes], { type: mime });
+  } catch {
+    return new Blob([payload], { type: mime });
   }
 }
 

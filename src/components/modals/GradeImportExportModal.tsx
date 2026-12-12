@@ -190,65 +190,83 @@ export const GradeImportExportModal: React.FC<Props> = ({
   }, [roster]);
 
   // Precompute existing scores in scope for duplicate/existing awareness
-  const existingMap = useMemo(() => {
-    const set = new Set<string>();
-    if (!activeKelas || !activeMapel) return set;
+  const existingScores = useMemo(() => {
+    const singleSet = new Set<string>();
+    const harianSet = new Set<string>();
+    const tugasSet = new Set<string>();
+    const psatSet = new Set<string>();
+    const asasSet = new Set<string>();
+    const lainSet = new Set<string>();
+    if (!activeKelas || !activeMapel) {
+      return { singleSet, harianSet, tugasSet, psatSet, asasSet, lainSet };
+    }
 
     const cleanTitle = sessionTitle.trim();
+    const matchScope = (r: {
+      tahun_pelajaran: string;
+      semester: string;
+      id_kelas: string;
+      id_mapel: string;
+    }) =>
+      r.tahun_pelajaran === tahun &&
+      r.semester === semester &&
+      r.id_kelas === activeKelas.id_kelas &&
+      r.id_mapel === activeMapel.id_mapel;
+
     if (importTarget === 'harian') {
       db.NILAI_HARIAN.forEach((r) => {
-        if (
-          r.tahun_pelajaran === tahun &&
-          r.semester === semester &&
-          r.id_kelas === activeKelas.id_kelas &&
-          r.id_mapel === activeMapel.id_mapel &&
-          r.tanggal === sessionDate &&
-          r.materi === cleanTitle &&
-          r.nilai.trim() !== ''
-        ) {
-          set.add(r.id_siswa);
+        if (matchScope(r) && r.tanggal === sessionDate && r.materi === cleanTitle && r.nilai.trim() !== '') {
+          singleSet.add(r.id_siswa);
         }
       });
     } else if (importTarget === 'tugas') {
       db.NILAI_TUGAS.forEach((r) => {
-        if (
-          r.tahun_pelajaran === tahun &&
-          r.semester === semester &&
-          r.id_kelas === activeKelas.id_kelas &&
-          r.id_mapel === activeMapel.id_mapel &&
-          r.tanggal === sessionDate &&
-          r.nama_tugas === cleanTitle &&
-          r.nilai.trim() !== ''
-        ) {
-          set.add(r.id_siswa);
+        if (matchScope(r) && r.tanggal === sessionDate && r.nama_tugas === cleanTitle && r.nilai.trim() !== '') {
+          singleSet.add(r.id_siswa);
         }
       });
     } else if (importTarget === 'psat') {
       db.NILAI_PSAT.forEach((r) => {
-        if (
-          r.tahun_pelajaran === tahun &&
-          r.semester === semester &&
-          r.id_kelas === activeKelas.id_kelas &&
-          r.id_mapel === activeMapel.id_mapel &&
-          r.nilai.trim() !== ''
-        ) {
-          set.add(r.id_siswa);
+        if (matchScope(r) && r.nilai.trim() !== '') {
+          singleSet.add(r.id_siswa);
         }
       });
     } else if (importTarget === 'asas') {
       db.NILAI_ASAS.forEach((r) => {
-        if (
-          r.tahun_pelajaran === tahun &&
-          r.semester === semester &&
-          r.id_kelas === activeKelas.id_kelas &&
-          r.id_mapel === activeMapel.id_mapel &&
-          r.nilai.trim() !== ''
-        ) {
-          set.add(r.id_siswa);
+        if (matchScope(r) && r.nilai.trim() !== '') {
+          singleSet.add(r.id_siswa);
+        }
+      });
+    } else if (importTarget === 'komponen') {
+      const harianTitle = cleanTitle || `Impor ${gc.labelHarian}`;
+      const tugasTitle = cleanTitle || `Impor ${gc.labelTugas}`;
+      db.NILAI_HARIAN.forEach((r) => {
+        if (matchScope(r) && r.tanggal === sessionDate && r.materi === harianTitle && r.nilai.trim() !== '') {
+          harianSet.add(r.id_siswa);
+        }
+      });
+      db.NILAI_TUGAS.forEach((r) => {
+        if (matchScope(r) && r.tanggal === sessionDate && r.nama_tugas === tugasTitle && r.nilai.trim() !== '') {
+          tugasSet.add(r.id_siswa);
+        }
+      });
+      db.NILAI_PSAT.forEach((r) => {
+        if (matchScope(r) && r.nilai.trim() !== '') {
+          psatSet.add(r.id_siswa);
+        }
+      });
+      db.NILAI_ASAS.forEach((r) => {
+        if (matchScope(r) && r.nilai.trim() !== '') {
+          asasSet.add(r.id_siswa);
+        }
+      });
+      db.REKAP_NILAI.forEach((r) => {
+        if (matchScope(r) && r.nilai_lain.trim() !== '') {
+          lainSet.add(r.id_siswa);
         }
       });
     }
-    return set;
+    return { singleSet, harianSet, tugasSet, psatSet, asasSet, lainSet };
   }, [
     activeKelas,
     activeMapel,
@@ -256,6 +274,9 @@ export const GradeImportExportModal: React.FC<Props> = ({
     db.NILAI_HARIAN,
     db.NILAI_PSAT,
     db.NILAI_TUGAS,
+    db.REKAP_NILAI,
+    gc.labelHarian,
+    gc.labelTugas,
     importTarget,
     semester,
     sessionDate,
@@ -265,14 +286,16 @@ export const GradeImportExportModal: React.FC<Props> = ({
 
   const parsedRows = useMemo<ParsedGradeRow[]>(() => {
     if (rawMatrix.length < 2) return [];
-    const rawHeader = rawMatrix[0].map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
+    const normHeader = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const rawHeader = rawMatrix[0].map((h) => normHeader(h));
 
     const findExactOrIncludes = (patterns: string[]): number => {
-      for (const p of patterns) {
+      const cleanPatterns = patterns.filter(Boolean);
+      for (const p of cleanPatterns) {
         const exact = rawHeader.findIndex((h) => h === p);
         if (exact >= 0) return exact;
       }
-      for (const p of patterns) {
+      for (const p of cleanPatterns) {
         const partial = rawHeader.findIndex((h) => h.includes(p));
         if (partial >= 0) return partial;
       }
@@ -286,11 +309,11 @@ export const GradeImportExportModal: React.FC<Props> = ({
     const colCatatan = findExactOrIncludes(['catatan', 'keterangan', 'ket']);
 
     const colNilai = findExactOrIncludes(['nilaiangka', 'nilaisiswa', 'nilai', 'skor', 'score']);
-    const colHarian = findExactOrIncludes(['nilaiharian', 'rataharian', 'harian']);
-    const colTugas = findExactOrIncludes(['nilaitugas', 'ratatugas', 'tugas']);
-    const colPsat = findExactOrIncludes(['nilaipsat', 'psat', 'pts', 'uts']);
-    const colAsas = findExactOrIncludes(['nilaiasas', 'asas', 'pas', 'uas']);
-    const colLain = findExactOrIncludes(['nilailainnya', 'nilailain', 'praktik', 'proyek']);
+    const colHarian = findExactOrIncludes([normHeader(gc.labelHarian), 'nilaiharian', 'rataharian', 'harian']);
+    const colTugas = findExactOrIncludes([normHeader(gc.labelTugas), 'nilaitugas', 'ratatugas', 'tugas']);
+    const colPsat = findExactOrIncludes([normHeader(gc.labelPsat), 'nilaipsat', 'psat', 'pts', 'uts']);
+    const colAsas = findExactOrIncludes([normHeader(gc.labelAsas), 'nilaiasas', 'asas', 'pas', 'uas']);
+    const colLain = findExactOrIncludes([normHeader(gc.labelLainnya), 'nilailainnya', 'nilailain', 'praktik', 'proyek']);
 
     const validateScore = (raw: string, label: string, errs: string[]): number | null => {
       if (!raw.trim()) return null;
@@ -403,6 +426,16 @@ export const GradeImportExportModal: React.FC<Props> = ({
           ? harian !== null || tugas !== null || psat !== null || asas !== null || lainnya !== null
           : nilai !== null;
 
+      const hasExistingValue = matched
+        ? importTarget === 'komponen'
+          ? (harian !== null && existingScores.harianSet.has(matched.id_siswa)) ||
+            (tugas !== null && existingScores.tugasSet.has(matched.id_siswa)) ||
+            (psat !== null && existingScores.psatSet.has(matched.id_siswa)) ||
+            (asas !== null && existingScores.asasSet.has(matched.id_siswa)) ||
+            (lainnya !== null && existingScores.lainSet.has(matched.id_siswa))
+          : existingScores.singleSet.has(matched.id_siswa)
+        : false;
+
       out.push({
         rowNumber: i + 1,
         rawIdSiswa,
@@ -417,14 +450,14 @@ export const GradeImportExportModal: React.FC<Props> = ({
         asas,
         lainnya,
         catatan,
-        hasExistingValue: matched ? existingMap.has(matched.id_siswa) : false,
+        hasExistingValue,
         errors: hasAnyValue || errs.length > 0 ? errs : ['Nilai kosong (akan dilewati)'],
       });
     }
 
     return out;
   }, [
-    existingMap,
+    existingScores,
     gc.aktifkanLainnya,
     gc.labelAsas,
     gc.labelHarian,

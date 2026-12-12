@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  BookOpen,
   Building2,
   ClipboardCheck,
   FileBarChart2,
@@ -109,6 +110,12 @@ const NAV_GROUPS: NavGroup[] = [
         icon: NotebookPen,
         roles: ALL_ROLES,
       },
+      {
+        id: 'perangkat',
+        label: 'Perangkat Pembelajaran',
+        icon: BookOpen,
+        roles: ALL_ROLES,
+      },
     ],
   },
   {
@@ -140,6 +147,7 @@ export const PAGE_TITLES: Record<NavPage, string> = {
   siswa_kelas: 'Data Siswa Per Kelas',
   absensi: 'Absensi Siswa',
   penilaian: 'Penilaian Siswa',
+  perangkat: 'Perangkat Pembelajaran',
   laporan: 'Pusat Laporan',
   pengaturan: 'Pengaturan & Profil',
 };

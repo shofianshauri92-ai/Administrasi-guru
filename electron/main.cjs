@@ -132,6 +132,10 @@ if (!gotSingleInstanceLock) {
           csv: [{ name: 'CSV (*.csv)', extensions: ['csv'] }],
           pdf: [{ name: 'Dokumen PDF (*.pdf)', extensions: ['pdf'] }],
           json: [{ name: 'Cadangan JSON (*.json)', extensions: ['json'] }],
+          docx: [{ name: 'Dokumen Word (*.docx)', extensions: ['docx'] }],
+          doc: [{ name: 'Dokumen Word (*.doc)', extensions: ['doc'] }],
+          md: [{ name: 'Markdown (*.md)', extensions: ['md'] }],
+          zip: [{ name: 'Arsip ZIP (*.zip)', extensions: ['zip'] }],
         };
         const { canceled, filePath } = await dialog.showSaveDialog(mainWindow || undefined, {
           title: 'Simpan Berkas',

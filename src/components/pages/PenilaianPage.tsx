@@ -89,9 +89,13 @@ export const PenilaianPage: React.FC = () => {
     () => visibleSubjects.find((m) => m.id_mapel === mapelId) || visibleSubjects[0] || null,
     [mapelId, visibleSubjects]
   );
+  const activeGurus = useMemo(
+    () => db.GURU.filter((g) => g.status === 'Aktif'),
+    [db.GURU]
+  );
   const activeGuru = useMemo(
-    () => db.GURU.find((g) => g.id_guru === guruId) || db.GURU[0] || null,
-    [db.GURU, guruId]
+    () => activeGurus.find((g) => g.id_guru === guruId) || activeGurus[0] || null,
+    [activeGurus, guruId]
   );
 
   const roster = useMemo(() => {
@@ -147,17 +151,19 @@ export const PenilaianPage: React.FC = () => {
 
   const activeSessions = tab === 'harian' ? harianSessions : tab === 'tugas' ? tugasSessions : [];
 
-  // Reset selected session when switching context
+  // Reset selected session when switching context or tab
   useEffect(() => {
     if (tab === 'harian' || tab === 'tugas') {
       const list = tab === 'harian' ? harianSessions : tugasSessions;
-      if (list.length > 0 && selectedSessionKey !== '__new__') {
+      if (list.length > 0) {
         const stillExists = list.some((s) => s.key === selectedSessionKey);
-        if (!stillExists) {
+        if (selectedSessionKey !== '__new__' && !stillExists) {
           setSelectedSessionKey(list[0].key);
         }
-      } else if (list.length === 0) {
+      } else {
         setSelectedSessionKey('__new__');
+        setJudulSesi('');
+        setTanggal(todayISO());
       }
     }
   }, [tab, activeKelas?.id_kelas, activeMapel?.id_mapel, tahun, semester, harianSessions, tugasSessions, selectedSessionKey]);
@@ -279,6 +285,12 @@ export const PenilaianPage: React.FC = () => {
     return roster.some((s) => validateScoreValue(scoreDraft[s.id_siswa]?.nilai || '') !== null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roster, scoreDraft, gc.nilaiMin, gc.nilaiMax]);
+
+  const hasInvalidExtraScores = useMemo(() => {
+    if (!gc.aktifkanLainnya) return false;
+    return roster.some((s) => validateScoreValue(extraDraft[s.id_siswa] || '') !== null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roster, extraDraft, gc.aktifkanLainnya, gc.nilaiMin, gc.nilaiMax]);
 
   const handleKeyTraverse = (e: React.KeyboardEvent<HTMLInputElement>, rowIdx: number) => {
     if (e.key === 'Enter' || e.key === 'ArrowDown') {
@@ -612,6 +624,13 @@ export const PenilaianPage: React.FC = () => {
 
   const handleSaveRecapToSheet = async () => {
     if (!activeKelas || !activeMapel || computedRecap.length === 0) return;
+    if (hasInvalidExtraScores) {
+      pushToast(
+        'error',
+        `Periksa kembali nilai ${gc.labelLainnya} di luar rentang ${gc.nilaiMin}–${gc.nilaiMax}.`
+      );
+      return;
+    }
     const now = nowTimestampID();
     const remaining = db.REKAP_NILAI.filter(
       (r) =>
@@ -714,22 +733,37 @@ export const PenilaianPage: React.FC = () => {
     }
 
     const base = `${title.replace(/[^a-zA-Z0-9]+/g, '_')}_${formatDateID(todayISO()).replace(/\//g, '-')}`;
-    await exportReportToPDF({
-      filename: `${base}.pdf`,
-      title,
-      subtitle: `Tahun Pelajaran ${tahun} Semester ${semester} · ${gc.istilahKetuntasan}: ${effectiveKkm}`,
-      period: tab === 'rekap' || tab === 'nilai' ? `TA ${tahun} ${semester}` : formatDateID(tanggal),
-      orientation: tab === 'rekap' || tab === 'nilai' ? 'landscape' : 'portrait',
-      sekolah,
-      logoSrc: logoBlobUrl,
-      reportConfig: settings.report,
-      headers,
-      rows,
-      rightSignerTitle: `Guru ${activeMapel.nama_mapel}`,
-      rightSignerName: activeGuru?.nama_lengkap,
-      rightSignerNip: activeGuru?.nip,
-      printedBy: currentUserRecord?.nama_lengkap,
-    });
+    try {
+      const res = await exportReportToPDF({
+        filename: `${base}.pdf`,
+        title,
+        subtitle: `Tahun Pelajaran ${tahun} Semester ${semester} · ${gc.istilahKetuntasan}: ${effectiveKkm}`,
+        period: tab === 'rekap' || tab === 'nilai' ? `TA ${tahun} ${semester}` : formatDateID(tanggal),
+        orientation: tab === 'rekap' || tab === 'nilai' ? 'landscape' : 'portrait',
+        sekolah,
+        logoSrc: logoBlobUrl,
+        reportConfig: settings.report,
+        headers,
+        rows,
+        rightSignerTitle: `Guru ${activeMapel.nama_mapel}`,
+        rightSignerName: activeGuru?.nama_lengkap,
+        rightSignerNip: activeGuru?.nip,
+        printedBy: currentUserRecord?.nama_lengkap,
+      });
+      if (res.canceled) return;
+      if (!res.ok) {
+        pushToast('error', res.error || 'Gagal membuat dokumen PDF nilai.');
+        return;
+      }
+      pushToast(
+        'success',
+        res.method === 'android' || res.method === 'desktop'
+          ? `Dokumen PDF tersimpan di: ${res.location}`
+          : 'Dokumen PDF penilaian mulai diunduh.'
+      );
+    } catch (err) {
+      pushToast('error', err instanceof Error ? err.message : 'Gagal membuat dokumen PDF nilai.');
+    }
   };
 
   const formulaSummary = [
@@ -914,10 +948,10 @@ export const PenilaianPage: React.FC = () => {
               onChange={(e) => setGuruId(e.target.value)}
               className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
             >
-              {db.GURU.length === 0 ? (
-                <option value="">Belum ada guru</option>
+              {activeGurus.length === 0 ? (
+                <option value="">Belum ada guru aktif</option>
               ) : (
-                db.GURU.filter((g) => g.status === 'Aktif').map((g) => (
+                activeGurus.map((g) => (
                   <option key={g.id_guru} value={g.id_guru}>
                     {g.nama_lengkap}
                   </option>
@@ -1152,7 +1186,7 @@ export const PenilaianPage: React.FC = () => {
             </div>
             <button
               type="button"
-              disabled={isMutating || computedRecap.length === 0}
+              disabled={isMutating || computedRecap.length === 0 || hasInvalidExtraScores}
               onClick={() => void handleSaveRecapToSheet()}
               className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0F2744] px-4 text-sm font-semibold text-white hover:bg-[#16355B] disabled:opacity-50 whitespace-nowrap shrink-0"
             >
@@ -1233,22 +1267,32 @@ export const PenilaianPage: React.FC = () => {
                         </td>
                         {gc.aktifkanLainnya && (
                           <td className="px-3 py-1.5 text-right">
-                            {tab === 'nilai' ? (
-                              <input
-                                type="number"
-                                step="0.5"
-                                min={gc.nilaiMin}
-                                max={gc.nilaiMax}
-                                value={extraDraft[r.siswa.id_siswa] ?? ''}
-                                onChange={(e) =>
-                                  setExtraDraft((prev) => ({
-                                    ...prev,
-                                    [r.siswa.id_siswa]: e.target.value,
-                                  }))
-                                }
-                                className="h-8 w-20 rounded-md border border-slate-300 px-2 text-right font-mono text-xs tabular-nums"
-                              />
-                            ) : (
+                            {tab === 'nilai' ? (() => {
+                              const extraErr = validateScoreValue(extraDraft[r.siswa.id_siswa] ?? '');
+                              return (
+                                <div>
+                                  <input
+                                    type="number"
+                                    step="0.5"
+                                    min={gc.nilaiMin}
+                                    max={gc.nilaiMax}
+                                    value={extraDraft[r.siswa.id_siswa] ?? ''}
+                                    onChange={(e) =>
+                                      setExtraDraft((prev) => ({
+                                        ...prev,
+                                        [r.siswa.id_siswa]: e.target.value,
+                                      }))
+                                    }
+                                    className={`h-8 w-20 rounded-md border px-2 text-right font-mono text-xs tabular-nums focus:outline-none ${
+                                      extraErr
+                                        ? 'border-red-400 bg-red-50 text-red-700'
+                                        : 'border-slate-300 bg-white text-slate-900 focus:border-[#2563EB]'
+                                    }`}
+                                  />
+                                  {extraErr && <p className="mt-0.5 text-[10px] text-red-600">{extraErr}</p>}
+                                </div>
+                              );
+                            })() : (
                               <span className="font-mono tabular-nums">
                                 {formatScore(r.nilaiLain)}
                               </span>

@@ -26,6 +26,7 @@ import {
   Check,
   ClipboardCheck,
   FileSpreadsheet,
+  FileText,
   GraduationCap,
   Layers,
   RotateCcw,
@@ -591,6 +592,7 @@ export const DashboardPage: React.FC = () => {
 
   const quickLinks: Array<{ label: string; icon: typeof ClipboardCheck; page: NavPage }> = [
     { label: 'Input Penilaian', icon: BookOpen, page: 'penilaian' },
+    { label: 'Perangkat Ajar', icon: FileText, page: 'perangkat' },
     { label: 'Data Siswa', icon: Users, page: 'siswa' },
     { label: 'Pusat Laporan', icon: FileSpreadsheet, page: 'laporan' },
     ...(isAdmin ? [{ label: 'Identitas Sekolah', icon: Building2, page: 'sekolah' as NavPage }] : []),

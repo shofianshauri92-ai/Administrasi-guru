@@ -198,11 +198,11 @@ export const SiswaPage: React.FC = () => {
         aktivitas: editing ? `Mengubah data siswa ${cleanName}` : `Menambah siswa ${cleanName}`,
         modul: 'Data Siswa',
         jenis: editing ? 'Ubah' : 'Tambah',
-        detail: `${record.id_siswa} · NIS ${cleanNis}`,
+        detail: `${record.id_siswa}${cleanNis ? ` · NIS ${cleanNis}` : ''}`,
       },
       {
         title: editing ? 'Simpan Perubahan Siswa' : 'Tambah Data Siswa',
-        message: `Data siswa "${cleanName}" (NIS ${cleanNis}) akan disimpan di penyimpanan perangkat.`,
+        message: `Data siswa "${cleanName}"${cleanNis ? ` (NIS ${cleanNis})` : ''} akan disimpan di penyimpanan perangkat.`,
         confirmLabel: 'Simpan',
       }
     );
@@ -258,35 +258,50 @@ export const SiswaPage: React.FC = () => {
   };
 
   const handlePrintPdf = async () => {
-    await exportReportToPDF({
-      filename: `Data_Siswa_${formatDateID(todayISO()).replace(/\//g, '-')}.pdf`,
-      title: 'Daftar Data Induk Siswa',
-      subtitle: [
-        `Tahun Pelajaran ${sekolah.tahun_pelajaran_aktif} Semester ${sekolah.semester_aktif}`,
-        filterKelas ? `Kelas ${kelasMap.get(filterKelas)?.nama_kelas || ''}` : 'Semua Kelas',
-        filterStatus ? `Status ${filterStatus}` : '',
-      ]
-        .filter(Boolean)
-        .join('  ·  '),
-      orientation: 'landscape',
-      sekolah,
-      logoSrc: logoBlobUrl,
-      reportConfig: settings.report,
-      headers: ['No', 'NIS', 'NISN', 'Nama Lengkap', 'JK', 'Tempat, Tgl Lahir', 'Kelas', 'No HP Ortu', 'Status'],
-      rows: filtered.map((s, i) => [
-        i + 1,
-        s.nis || '-',
-        s.nisn || '-',
-        s.nama_lengkap,
-        s.jenis_kelamin,
-        `${s.tempat_lahir || '-'}, ${formatDateID(s.tanggal_lahir)}`,
-        kelasMap.get(s.id_kelas)?.nama_kelas || '-',
-        s.no_hp_ortu || '-',
-        s.status,
-      ]),
-      numericColumns: [0],
-      printedBy: currentUserRecord?.nama_lengkap,
-    });
+    try {
+      const res = await exportReportToPDF({
+        filename: `Data_Siswa_${formatDateID(todayISO()).replace(/\//g, '-')}.pdf`,
+        title: 'Daftar Data Induk Siswa',
+        subtitle: [
+          `Tahun Pelajaran ${sekolah.tahun_pelajaran_aktif} Semester ${sekolah.semester_aktif}`,
+          filterKelas ? `Kelas ${kelasMap.get(filterKelas)?.nama_kelas || ''}` : 'Semua Kelas',
+          filterStatus ? `Status ${filterStatus}` : '',
+        ]
+          .filter(Boolean)
+          .join('  ·  '),
+        orientation: 'landscape',
+        sekolah,
+        logoSrc: logoBlobUrl,
+        reportConfig: settings.report,
+        headers: ['No', 'NIS', 'NISN', 'Nama Lengkap', 'JK', 'Tempat, Tgl Lahir', 'Kelas', 'No HP Ortu', 'Status'],
+        rows: filtered.map((s, i) => [
+          i + 1,
+          s.nis || '-',
+          s.nisn || '-',
+          s.nama_lengkap,
+          s.jenis_kelamin,
+          `${s.tempat_lahir || '-'}, ${formatDateID(s.tanggal_lahir)}`,
+          kelasMap.get(s.id_kelas)?.nama_kelas || '-',
+          s.no_hp_ortu || '-',
+          s.status,
+        ]),
+        numericColumns: [0],
+        printedBy: currentUserRecord?.nama_lengkap,
+      });
+      if (res.canceled) return;
+      if (!res.ok) {
+        pushToast('error', res.error || 'Gagal membuat dokumen PDF data siswa.');
+        return;
+      }
+      pushToast(
+        'success',
+        res.method === 'android' || res.method === 'desktop'
+          ? `Dokumen PDF tersimpan di: ${res.location}`
+          : 'Dokumen PDF data siswa mulai diunduh.'
+      );
+    } catch (err) {
+      pushToast('error', err instanceof Error ? err.message : 'Gagal membuat dokumen PDF data siswa.');
+    }
   };
 
   const columns: ColumnDef<Siswa>[] = [

@@ -95,7 +95,7 @@ export async function saveBlobFile(blob: Blob, filename: string): Promise<SaveFi
     anchor.href = url;
     anchor.download = safeName;
     anchor.rel = 'noopener noreferrer';
-    anchor.className = 'hidden';
+    anchor.className = 'sr-only';
     document.body.appendChild(anchor);
     anchor.click();
     window.setTimeout(() => {

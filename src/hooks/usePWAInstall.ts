@@ -10,12 +10,12 @@ export type DevicePlatform = 'android' | 'ios' | 'desktop';
 
 function detectInstalled(): boolean {
   if (typeof window === 'undefined') return false;
-  const nav = window.navigator as Navigator & { standalone?: boolean };
+  const nav = window.navigator as (Navigator & { standalone?: boolean }) | undefined;
   return (
     window.desktopApp?.isDesktopApp === true ||
-    window.matchMedia('(display-mode: standalone)').matches ||
-    window.matchMedia('(display-mode: window-controls-overlay)').matches ||
-    nav.standalone === true
+    window.matchMedia?.('(display-mode: standalone)')?.matches === true ||
+    window.matchMedia?.('(display-mode: window-controls-overlay)')?.matches === true ||
+    nav?.standalone === true
   );
 }
 

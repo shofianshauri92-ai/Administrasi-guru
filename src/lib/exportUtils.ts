@@ -207,12 +207,14 @@ export async function parseSpreadsheetFile(file: File): Promise<string[][]> {
   const xlsx = getXlsx();
   const buffer = await file.arrayBuffer();
   const wb = xlsx.read(buffer, { type: 'array', cellDates: true });
-  const firstSheet = wb.SheetNames[0];
+  const sheetNames = Array.isArray(wb?.SheetNames) ? wb.SheetNames : [];
+  const firstSheet = sheetNames[0];
   if (!firstSheet) return [];
   const ws = wb.Sheets[firstSheet];
+  if (!ws) return [];
   const raw = xlsx.utils.sheet_to_json<unknown[]>(ws, { header: 1, defval: '' });
   return raw.map((row) =>
-    row.map((cell) => {
+    (Array.isArray(row) ? row : []).map((cell) => {
       if (cell instanceof Date && !Number.isNaN(cell.getTime())) {
         const d = String(cell.getDate()).padStart(2, '0');
         const m = String(cell.getMonth() + 1).padStart(2, '0');
@@ -276,6 +278,7 @@ async function imageUrlToDataUrl(url: string): Promise<string | null> {
     img.referrerPolicy = 'no-referrer';
     img.onload = () => {
       try {
+        if (!img.width || !img.height) return resolve(null);
         const canvas = document.createElement('canvas');
         const size = 160;
         canvas.width = size;
@@ -317,7 +320,7 @@ export interface PdfReportOptions {
   printedBy?: string;
 }
 
-export async function exportReportToPDF(opts: PdfReportOptions): Promise<void> {
+export async function exportReportToPDF(opts: PdfReportOptions): Promise<SaveFileResult> {
   const orientation = opts.orientation || opts.reportConfig.orientasiDefault || 'portrait';
   const doc = new jsPDF({ orientation, unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -397,7 +400,18 @@ export async function exportReportToPDF(opts: PdfReportOptions): Promise<void> {
   autoTable(doc, {
     startY: cursorY + 1,
     head: [opts.headers],
-    body: opts.rows.length > 0 ? opts.rows : [['Tidak ada data untuk filter yang dipilih.']],
+    body:
+      opts.rows.length > 0
+        ? opts.rows
+        : [
+            [
+              {
+                content: 'Tidak ada data untuk filter yang dipilih.',
+                colSpan: Math.max(1, opts.headers.length),
+                styles: { halign: 'center' },
+              },
+            ],
+          ],
     margin: { left: margin, right: margin, bottom: 18 },
     theme: 'grid',
     styles: {
@@ -482,5 +496,5 @@ export async function exportReportToPDF(opts: PdfReportOptions): Promise<void> {
 
   const finalName = opts.filename.endsWith('.pdf') ? opts.filename : `${opts.filename}.pdf`;
   const pdfBlob = doc.output('blob');
-  await saveBlobFile(pdfBlob, finalName);
+  return saveBlobFile(pdfBlob, finalName);
 }
