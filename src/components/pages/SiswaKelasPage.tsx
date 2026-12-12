@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRightLeft, Loader2, Plus, Printer, UserMinus, UserPlus } from 'lucide-react';
+import { ArrowRightLeft, Loader2, Pencil, Plus, Printer, Trash2, UserMinus, UserPlus } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { JenjangSekolah, Kelas, Siswa, SiswaKelas } from '../../types';
+import { buildDeleteClassesPayload } from '../../lib/classActions';
 import { exportReportToPDF } from '../../lib/exportUtils';
 import {
   formatDateID,
@@ -41,8 +42,9 @@ export const SiswaKelasPage: React.FC = () => {
   const [destKelasId, setDestKelasId] = useState('');
   const [transferNote, setTransferNote] = useState('');
 
-  // Quick Add Class modal (Admin)
+  // Quick Add / Edit Class modal (Admin)
   const [addClassOpen, setAddClassOpen] = useState(false);
+  const [editingClass, setEditingClass] = useState<Kelas | null>(null);
   const [newClass, setNewClass] = useState<{
     nama_kelas: string;
     tingkat: 'X' | 'XI' | 'XII';
@@ -272,56 +274,173 @@ export const SiswaKelasPage: React.FC = () => {
     if (ok) pushToast('success', `${student.nama_lengkap} dikeluarkan dari kelas aktif.`);
   };
 
-  const handleCreateClass = async (e: React.FormEvent) => {
+  const openCreateClassModal = () => {
+    setEditingClass(null);
+    setNewClass({
+      nama_kelas: '',
+      tingkat: (tingkat as 'X' | 'XI' | 'XII') || 'X',
+      jurusan: jurusan || '',
+      jenjang: sekolah.jenjang,
+      kapasitas: '36',
+    });
+    setAddClassOpen(true);
+  };
+
+  const openEditClassModal = (target: Kelas) => {
+    setEditingClass(target);
+    setNewClass({
+      nama_kelas: target.nama_kelas,
+      tingkat: target.tingkat,
+      jurusan: target.jurusan,
+      jenjang: target.jenjang,
+      kapasitas: target.kapasitas || '36',
+    });
+    setAddClassOpen(true);
+  };
+
+  const handleSaveClass = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isAdmin) return;
-    const cleanName = newClass.nama_kelas.trim();
-    if (!cleanName) return;
-    if (
-      db.KELAS.some(
-        (k) =>
-          k.nama_kelas.trim().toLowerCase() === cleanName.toLowerCase() &&
-          k.tahun_pelajaran === tahun
-      )
-    ) {
-      pushToast('error', `Kelas ${cleanName} sudah ada pada tahun pelajaran ${tahun}.`);
+    const rawName = newClass.nama_kelas.trim();
+    if (!rawName) return;
+    const now = nowTimestampID();
+    const kapasitasClean = String(Math.max(1, Math.min(100, Number(newClass.kapasitas) || 36)));
+
+    if (editingClass) {
+      if (
+        db.KELAS.some(
+          (k) =>
+            k.id_kelas !== editingClass.id_kelas &&
+            k.nama_kelas.trim().toLowerCase() === rawName.toLowerCase() &&
+            k.tahun_pelajaran === (editingClass.tahun_pelajaran || tahun)
+        )
+      ) {
+        pushToast('error', `Kelas ${rawName} sudah ada pada tahun pelajaran tersebut.`);
+        return;
+      }
+      const updated: Kelas = {
+        ...editingClass,
+        nama_kelas: rawName,
+        tingkat: newClass.tingkat,
+        jurusan: newClass.jurusan.trim(),
+        jenjang: newClass.jenjang,
+        kapasitas: kapasitasClean,
+        diperbarui_pada: now,
+      };
+      const ok = await commitSheets(
+        { KELAS: db.KELAS.map((k) => (k.id_kelas === editingClass.id_kelas ? updated : k)) },
+        {
+          aktivitas: `Mengubah rombongan belajar ${rawName}`,
+          modul: 'Kelas',
+          jenis: 'Ubah',
+          detail: `${updated.jenjang} Tingkat ${updated.tingkat} · TA ${updated.tahun_pelajaran}`,
+        },
+        {
+          title: 'Simpan Perubahan Rombel',
+          message: `Perbarui data kelas "${rawName}"?`,
+          confirmLabel: 'Simpan Perubahan',
+        }
+      );
+      if (ok) {
+        setAddClassOpen(false);
+        setEditingClass(null);
+        pushToast('success', `Kelas ${rawName} berhasil diperbarui.`);
+      }
       return;
     }
-    const now = nowTimestampID();
-    const created: Kelas = {
-      id_kelas: generateNextId(
-        'KLS',
-        db.KELAS.map((k) => k.id_kelas)
-      ),
-      nama_kelas: cleanName,
-      tingkat: newClass.tingkat,
-      jurusan: newClass.jurusan.trim(),
-      jenjang: newClass.jenjang,
-      tahun_pelajaran: tahun,
-      kapasitas: newClass.kapasitas || '36',
-      status: 'Aktif',
-      dibuat_pada: now,
-      diperbarui_pada: now,
-    };
+
+    const requested = Array.from(
+      new Set(
+        rawName
+          .split(/[,\n]+/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+      )
+    );
+    const existingSet = new Set(
+      db.KELAS.filter((k) => k.tahun_pelajaran === tahun).map((k) =>
+        k.nama_kelas.trim().toLowerCase()
+      )
+    );
+    const duplicates = requested.filter((name) => existingSet.has(name.toLowerCase()));
+    const freshNames = requested.filter((name) => !existingSet.has(name.toLowerCase()));
+
+    if (freshNames.length === 0) {
+      pushToast('error', `Kelas ${duplicates.join(', ')} sudah ada pada tahun pelajaran ${tahun}.`);
+      return;
+    }
+
+    const ids = db.KELAS.map((k) => k.id_kelas);
+    const createdList: Kelas[] = freshNames.map((nama) => {
+      const id = generateNextId('KLS', ids);
+      ids.push(id);
+      return {
+        id_kelas: id,
+        nama_kelas: nama,
+        tingkat: newClass.tingkat,
+        jurusan: newClass.jurusan.trim(),
+        jenjang: newClass.jenjang,
+        tahun_pelajaran: tahun,
+        kapasitas: kapasitasClean,
+        status: 'Aktif',
+        dibuat_pada: now,
+        diperbarui_pada: now,
+      };
+    });
+    const isBatch = createdList.length > 1;
     const ok = await commitSheets(
-      { KELAS: [...db.KELAS, created] },
+      { KELAS: [...db.KELAS, ...createdList] },
       {
-        aktivitas: `Menambah rombongan belajar ${cleanName}`,
+        aktivitas: isBatch
+          ? `Menambah ${createdList.length} rombongan belajar (${freshNames.join(', ')})`
+          : `Menambah rombongan belajar ${freshNames[0]}`,
         modul: 'Kelas',
         jenis: 'Tambah',
-        detail: `${created.jenjang} Tingkat ${created.tingkat} · TA ${tahun}`,
+        detail: `${newClass.jenjang} Tingkat ${newClass.tingkat} · TA ${tahun}`,
       },
       {
-        title: 'Tambah Rombongan Belajar',
-        message: `Simpan kelas baru "${cleanName}" untuk tahun pelajaran ${tahun}?`,
+        title: isBatch ? `Tambah ${createdList.length} Rombongan Belajar` : 'Tambah Rombongan Belajar',
+        message: isBatch
+          ? `Simpan ${createdList.length} kelas baru (${freshNames.join(', ')}) untuk tahun pelajaran ${tahun}?`
+          : `Simpan kelas baru "${freshNames[0]}" untuk tahun pelajaran ${tahun}?`,
+        details:
+          duplicates.length > 0 ? [`Dilewati karena sudah ada: ${duplicates.join(', ')}.`] : undefined,
         confirmLabel: 'Simpan Kelas',
       }
     );
     if (ok) {
       setAddClassOpen(false);
-      setSelectedKelasId(created.id_kelas);
+      setSelectedKelasId(createdList[0].id_kelas);
       setNewClass({ ...newClass, nama_kelas: '' });
-      pushToast('success', `Kelas ${cleanName} berhasil ditambahkan.`);
+      pushToast(
+        'success',
+        isBatch
+          ? `${createdList.length} kelas berhasil ditambahkan.`
+          : `Kelas ${freshNames[0]} berhasil ditambahkan.`
+      );
+    }
+  };
+
+  const handleDeleteActiveClass = async () => {
+    if (!isAdmin || !activeKelas) return;
+    const target = activeKelas;
+    const { updates, affectedStudents, confirmOptions } = buildDeleteClassesPayload(db, [target]);
+    const ok = await commitSheets(
+      updates,
+      {
+        aktivitas: `Menghapus rombongan belajar ${target.nama_kelas}`,
+        modul: 'Kelas',
+        jenis: 'Hapus',
+        detail:
+          affectedStudents > 0
+            ? `${affectedStudents} siswa dilepaskan dari kelas`
+            : target.id_kelas,
+      },
+      confirmOptions
+    );
+    if (ok) {
+      setSelectedKelasId('');
+      pushToast('success', `Kelas ${target.nama_kelas} berhasil dihapus.`);
     }
   };
 
@@ -368,7 +487,7 @@ export const SiswaKelasPage: React.FC = () => {
         {isAdmin && (
           <button
             type="button"
-            onClick={() => setAddClassOpen(true)}
+            onClick={openCreateClassModal}
             className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#0F2744] bg-white px-4 text-sm font-semibold text-[#0F2744] hover:bg-slate-50 whitespace-nowrap shrink-0"
           >
             <Plus className="h-4 w-4" />
@@ -462,6 +581,16 @@ export const SiswaKelasPage: React.FC = () => {
           <p className="mt-1 text-xs text-slate-500">
             Ubah pilihan tahun pelajaran/tingkat atau tambahkan rombongan belajar baru.
           </p>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={openCreateClassModal}
+              className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg bg-[#0F2744] px-4 text-xs font-semibold text-white hover:bg-[#16355B]"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Tambah Rombel</span>
+            </button>
+          )}
         </div>
       ) : (
         <div className="rounded-xl border border-slate-200 bg-white">
@@ -479,6 +608,27 @@ export const SiswaKelasPage: React.FC = () => {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {isAdmin && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => openEditClassModal(activeKelas)}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    <span>Ubah Rombel</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isMutating}
+                    onClick={() => void handleDeleteActiveClass()}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50 whitespace-nowrap"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Hapus Rombel</span>
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 onClick={() => void handlePrintRoster()}
@@ -737,18 +887,28 @@ export const SiswaKelasPage: React.FC = () => {
         </form>
       </Modal>
 
-      {/* Quick Create Class Modal */}
+      {/* Quick Create / Edit Class Modal */}
       <Modal
         open={addClassOpen}
-        onClose={() => setAddClassOpen(false)}
-        title="Tambah Rombongan Belajar"
-        subtitle={`Tahun Pelajaran ${tahun}`}
+        onClose={() => {
+          setAddClassOpen(false);
+          setEditingClass(null);
+        }}
+        title={editingClass ? 'Ubah Rombongan Belajar' : 'Tambah Rombongan Belajar'}
+        subtitle={
+          editingClass
+            ? `Tahun Pelajaran ${editingClass.tahun_pelajaran || tahun}`
+            : `Tahun Pelajaran ${tahun} · Pisahkan dengan koma untuk menambah beberapa kelas sekaligus`
+        }
         size="md"
         footer={
           <>
             <button
               type="button"
-              onClick={() => setAddClassOpen(false)}
+              onClick={() => {
+                setAddClassOpen(false);
+                setEditingClass(null);
+              }}
               className="h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700"
             >
               Batal
@@ -759,12 +919,12 @@ export const SiswaKelasPage: React.FC = () => {
               disabled={isMutating}
               className="h-10 rounded-lg bg-[#0F2744] px-5 text-sm font-semibold text-white hover:bg-[#16355B] disabled:opacity-50"
             >
-              Simpan Kelas
+              {editingClass ? 'Simpan Perubahan' : 'Simpan Kelas'}
             </button>
           </>
         }
       >
-        <form id="quick-class-form" onSubmit={(e) => void handleCreateClass(e)} className="space-y-4">
+        <form id="quick-class-form" onSubmit={(e) => void handleSaveClass(e)} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700">
               Nama Kelas <span className="text-red-600">*</span>
@@ -774,7 +934,7 @@ export const SiswaKelasPage: React.FC = () => {
               required
               value={newClass.nama_kelas}
               onChange={(e) => setNewClass({ ...newClass, nama_kelas: e.target.value })}
-              placeholder="Contoh: X-1, XI IPA 2, XII TKJ 1"
+              placeholder={editingClass ? 'Contoh: X-1, XI IPA 2' : 'Contoh: X-1 atau X-1, X-2, X-3'}
               className="mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm"
             />
           </div>

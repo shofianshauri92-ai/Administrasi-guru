@@ -578,7 +578,7 @@ export const DashboardPage: React.FC = () => {
           ? `Rata-rata ~${avgStudentsPerClass} siswa per kelas`
           : `${sekolah.jenjang} ${sekolah.status_sekolah}`,
       icon: Layers,
-      target: isAdmin || isWaliKelas ? 'siswa_kelas' : 'pengaturan',
+      target: isAdmin || isWaliKelas ? 'kelas' : 'pengaturan',
     },
     {
       label: 'Mata Pelajaran',

@@ -23,6 +23,7 @@ import {
   normalizeNip,
   normalizePhone,
 } from '../../lib/auth';
+import { buildDeleteClassesPayload } from '../../lib/classActions';
 import { exportRowsToExcel } from '../../lib/exportUtils';
 import {
   estimateStorageUsage,
@@ -413,22 +414,19 @@ export const PengaturanPage: React.FC = () => {
   };
 
   const handleDeleteKelas = async (row: Kelas) => {
-    const count = db.SISWA.filter((s) => s.id_kelas === row.id_kelas).length;
-    if (count > 0) {
-      pushToast('error', `Masih ada ${count} siswa di kelas ${row.nama_kelas}. Pindahkan siswa atau ubah status kelas menjadi Nonaktif.`);
-      return;
-    }
+    const { updates, affectedStudents, confirmOptions } = buildDeleteClassesPayload(db, [row]);
     const ok = await commitSheets(
-      { KELAS: db.KELAS.filter((k) => k.id_kelas !== row.id_kelas) },
-      { aktivitas: `Menghapus kelas ${row.nama_kelas}`, modul: 'Kelas', jenis: 'Hapus', detail: row.id_kelas },
+      updates,
       {
-        title: 'Hapus Kelas',
-        message: `Hapus kelas "${row.nama_kelas}" dari data kelas?`,
-        confirmLabel: 'Hapus',
-        variant: 'danger',
-      }
+        aktivitas: `Menghapus kelas ${row.nama_kelas}`,
+        modul: 'Kelas',
+        jenis: 'Hapus',
+        detail:
+          affectedStudents > 0 ? `${affectedStudents} siswa dilepaskan dari kelas` : row.id_kelas,
+      },
+      confirmOptions
     );
-    if (ok) pushToast('success', 'Kelas dihapus.');
+    if (ok) pushToast('success', `Kelas ${row.nama_kelas} berhasil dihapus.`);
   };
 
   // Mapel CRUD

@@ -35,6 +35,7 @@ export type NavPage =
   | 'sekolah'
   | 'guru'
   | 'wali_kelas'
+  | 'kelas'
   | 'siswa'
   | 'siswa_kelas'
   | 'absensi'

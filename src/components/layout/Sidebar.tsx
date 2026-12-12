@@ -4,6 +4,7 @@ import {
   ClipboardCheck,
   FileBarChart2,
   GraduationCap,
+  Layers,
   LayoutDashboard,
   NotebookPen,
   Settings,
@@ -74,6 +75,12 @@ const NAV_GROUPS: NavGroup[] = [
         roles: ['Administrator'],
       },
       {
+        id: 'kelas',
+        label: 'Data Kelas / Rombel',
+        icon: Layers,
+        roles: WALI_AND_ADMIN_ROLES,
+      },
+      {
         id: 'siswa',
         label: 'Data Siswa',
         icon: GraduationCap,
@@ -128,6 +135,7 @@ export const PAGE_TITLES: Record<NavPage, string> = {
   sekolah: 'Identitas Sekolah',
   guru: 'Data Guru Mata Pelajaran',
   wali_kelas: 'Data Guru Wali Kelas',
+  kelas: 'Data Kelas / Rombel',
   siswa: 'Data Siswa',
   siswa_kelas: 'Data Siswa Per Kelas',
   absensi: 'Absensi Siswa',

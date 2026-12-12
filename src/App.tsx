@@ -8,6 +8,7 @@ import { Sidebar } from './components/layout/Sidebar';
 import { AbsensiPage } from './components/pages/AbsensiPage';
 import { DashboardPage } from './components/pages/DashboardPage';
 import { GuruPage } from './components/pages/GuruPage';
+import { KelasPage } from './components/pages/KelasPage';
 import { LaporanPage } from './components/pages/LaporanPage';
 import { PengaturanPage } from './components/pages/PengaturanPage';
 import { PenilaianPage } from './components/pages/PenilaianPage';
@@ -45,6 +46,8 @@ const AppShell: React.FC = () => {
         return isAdmin ? <GuruPage /> : <DashboardPage />;
       case 'wali_kelas':
         return isAdmin ? <WaliKelasPage /> : <DashboardPage />;
+      case 'kelas':
+        return isAdmin || isWaliKelas ? <KelasPage /> : <DashboardPage />;
       case 'siswa':
         return <SiswaPage />;
       case 'siswa_kelas':

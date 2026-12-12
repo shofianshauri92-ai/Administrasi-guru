@@ -75,6 +75,7 @@ const VALID_NAV_PAGES: readonly NavPage[] = [
   'sekolah',
   'guru',
   'wali_kelas',
+  'kelas',
   'siswa',
   'siswa_kelas',
   'absensi',
