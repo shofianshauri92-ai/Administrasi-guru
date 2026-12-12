@@ -1,5 +1,5 @@
 import React from 'react';
-import { LogOut, Menu } from 'lucide-react';
+import { ArrowLeft, LogOut, Menu } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { PWAInstallButton } from '../ui/PWAInstallButton';
 import { SchoolLogo } from '../ui/SchoolLogo';
@@ -16,12 +16,17 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobile }) => {
     currentUserRecord,
     activePage,
     setActivePage,
+    canGoBack,
+    previousPage,
+    goBack,
     signOut,
   } = useApp();
 
+  const previousLabel = previousPage ? PAGE_TITLES[previousPage] : 'Dashboard';
+
   return (
-    <header className="sticky top-0 z-20 flex h-14 sm:h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 sm:px-6 no-print">
-      <div className="flex min-w-0 items-center gap-3">
+    <header className="sticky top-0 z-20 flex h-14 sm:h-16 items-center justify-between gap-3 sm:gap-4 border-b border-slate-200 bg-white px-3 sm:px-6 no-print">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         <button
           type="button"
           onClick={onOpenMobile}
@@ -31,23 +36,41 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobile }) => {
           <Menu className="h-5 w-5" />
         </button>
 
-        <SchoolLogo
-          src={logoBlobUrl}
-          alt={sekolah.nama_sekolah}
-          sizeClass="h-8 w-8 sm:h-9 sm:w-9"
-        />
+        {canGoBack && (
+          <button
+            type="button"
+            onClick={goBack}
+            aria-label={`Kembali ke ${previousLabel}`}
+            title={`Kembali ke ${previousLabel} (Alt+←)`}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-[#0F2744] transition-colors hover:border-slate-300 hover:bg-slate-50 sm:w-auto sm:px-2.5 whitespace-nowrap"
+          >
+            <ArrowLeft className="h-4 w-4 shrink-0" />
+            <span className="hidden sm:inline">Kembali</span>
+          </button>
+        )}
 
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="truncate text-sm sm:text-base font-bold tracking-tight text-[#0F2744] max-w-[160px] sm:max-w-[260px] xl:max-w-[360px]">
+        <button
+          type="button"
+          onClick={() => setActivePage('dashboard')}
+          aria-label="Ke Dashboard"
+          className="flex min-w-0 items-center gap-2.5 rounded-lg py-1 pr-1 text-left transition-colors hover:opacity-85 focus:outline-none"
+        >
+          <SchoolLogo
+            src={logoBlobUrl}
+            alt={sekolah.nama_sekolah}
+            sizeClass="h-8 w-8 sm:h-9 sm:w-9"
+          />
+          <span className="truncate text-sm sm:text-base font-bold tracking-tight text-[#0F2744] max-w-[128px] sm:max-w-[230px] xl:max-w-[340px]">
             {sekolah.nama_sekolah}
           </span>
-          <span aria-hidden="true" className="hidden text-slate-300 md:inline">
-            /
-          </span>
-          <span className="hidden text-sm font-medium text-slate-600 md:inline whitespace-nowrap shrink-0">
-            {PAGE_TITLES[activePage]}
-          </span>
-        </div>
+        </button>
+
+        <span aria-hidden="true" className="hidden text-slate-300 md:inline">
+          /
+        </span>
+        <span className="hidden text-sm font-medium text-slate-600 md:inline whitespace-nowrap shrink-0">
+          {PAGE_TITLES[activePage]}
+        </span>
       </div>
 
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">

@@ -69,6 +69,56 @@ import {
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 const ALLOWED_LOGO_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/svg+xml'];
+const MAX_NAV_HISTORY = 50;
+const VALID_NAV_PAGES: readonly NavPage[] = [
+  'dashboard',
+  'sekolah',
+  'guru',
+  'wali_kelas',
+  'siswa',
+  'siswa_kelas',
+  'absensi',
+  'penilaian',
+  'laporan',
+  'pengaturan',
+];
+
+function isValidNavPage(value: unknown): value is NavPage {
+  return typeof value === 'string' && (VALID_NAV_PAGES as readonly string[]).includes(value);
+}
+
+function scrollViewportToTop(): void {
+  if (typeof window === 'undefined') return;
+  const prefersReduced =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
+}
+
+interface SagHistoryState {
+  sagNav: true;
+  sagDepth: number;
+  sagPage: NavPage;
+}
+
+function replaceSagHistoryState(page: NavPage, depth: number): void {
+  try {
+    const state: SagHistoryState = { sagNav: true, sagDepth: depth, sagPage: page };
+    window.history.replaceState(state, '');
+  } catch {
+    // Ignore restricted history API contexts
+  }
+}
+
+function pushSagHistoryState(page: NavPage, depth: number): boolean {
+  try {
+    const state: SagHistoryState = { sagNav: true, sagDepth: depth, sagPage: page };
+    window.history.pushState(state, '');
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 interface PendingConfirm {
   options: ConfirmOptions;
@@ -118,6 +168,9 @@ interface AppContextValue {
 
   activePage: NavPage;
   setActivePage: (page: NavPage) => void;
+  canGoBack: boolean;
+  previousPage: NavPage | null;
+  goBack: () => void;
 
   initializeFirstSchool: (input: InitialSchoolInput) => Promise<AuthActionResult>;
   loginWithPassword: (
@@ -175,7 +228,69 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [db, setDb] = useState<SchoolDatabase>(createEmptyDatabase);
   const [logoBlobUrl, setLogoBlobUrl] = useState<string | null>(null);
   const [sessionUserId, setSessionUserId] = useState<string | null>(null);
-  const [activePage, setActivePage] = useState<NavPage>('dashboard');
+  const [pageHistory, setPageHistory] = useState<NavPage[]>(['dashboard']);
+  const pageHistoryRef = useRef<NavPage[]>(['dashboard']);
+  pageHistoryRef.current = pageHistory;
+  const pushedCountRef = useRef(0);
+  const pendingBackCountRef = useRef(0);
+
+  const activePage = pageHistory[pageHistory.length - 1] ?? 'dashboard';
+  const previousPage: NavPage | null =
+    pageHistory.length > 1
+      ? pageHistory[pageHistory.length - 2]
+      : activePage !== 'dashboard'
+        ? 'dashboard'
+        : null;
+  const canGoBack = previousPage !== null;
+
+  const setActivePage = useCallback((page: NavPage) => {
+    const current = pageHistoryRef.current;
+    if (current[current.length - 1] === page) return;
+    const next = [...current, page].slice(-MAX_NAV_HISTORY);
+    pageHistoryRef.current = next;
+    setPageHistory(next);
+    if (pushSagHistoryState(page, next.length - 1)) {
+      pushedCountRef.current += 1;
+    }
+    scrollViewportToTop();
+  }, []);
+
+  const resetNavigation = useCallback(() => {
+    const initial: NavPage[] = ['dashboard'];
+    pageHistoryRef.current = initial;
+    setPageHistory(initial);
+    pushedCountRef.current = 0;
+    pendingBackCountRef.current = 0;
+    replaceSagHistoryState('dashboard', 0);
+  }, []);
+
+  const goBack = useCallback(() => {
+    const current = pageHistoryRef.current;
+    if (current.length > 1) {
+      const next = current.slice(0, -1);
+      pageHistoryRef.current = next;
+      setPageHistory(next);
+      scrollViewportToTop();
+      if (pushedCountRef.current > 0) {
+        try {
+          pushedCountRef.current -= 1;
+          pendingBackCountRef.current += 1;
+          window.history.back();
+        } catch {
+          pendingBackCountRef.current = Math.max(0, pendingBackCountRef.current - 1);
+        }
+      }
+      return;
+    }
+    if (current[0] !== 'dashboard') {
+      resetNavigation();
+      scrollViewportToTop();
+    }
+  }, [resetNavigation]);
+
+  useEffect(() => {
+    replaceSagHistoryState('dashboard', 0);
+  }, []);
 
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -262,6 +377,58 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [db.PENGGUNA, sessionUserId]);
 
   const isAuthenticated = Boolean(currentUserRecord && currentUserRecord.status === 'Aktif');
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const handlePopState = (event: PopStateEvent) => {
+      if (pendingBackCountRef.current > 0) {
+        pendingBackCountRef.current -= 1;
+        return;
+      }
+      const state = event.state as Partial<SagHistoryState> | null;
+      if (!state?.sagNav || typeof state.sagDepth !== 'number') return;
+      const current = pageHistoryRef.current;
+
+      if (state.sagDepth < current.length - 1) {
+        const next = current.slice(0, Math.max(1, state.sagDepth + 1));
+        if (isValidNavPage(state.sagPage) && next[next.length - 1] !== state.sagPage) {
+          next[next.length - 1] = state.sagPage;
+        }
+        pushedCountRef.current = Math.max(0, next.length - 1);
+        pageHistoryRef.current = next;
+        setPageHistory(next);
+        scrollViewportToTop();
+      } else if (state.sagDepth >= current.length && isValidNavPage(state.sagPage)) {
+        const next = [...current, state.sagPage].slice(-MAX_NAV_HISTORY);
+        pushedCountRef.current = next.length - 1;
+        pageHistoryRef.current = next;
+        setPageHistory(next);
+        scrollViewportToTop();
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.key !== 'ArrowLeft') return;
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return;
+      }
+      if (pageHistoryRef.current.length > 1 || pageHistoryRef.current[0] !== 'dashboard') {
+        event.preventDefault();
+        goBack();
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [goBack, isAuthenticated]);
   const isAdmin = isAuthenticated && currentUserRecord?.peran === 'Administrator';
   const isWaliKelas =
     isAuthenticated &&
@@ -479,7 +646,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         await persistDatabase(nextDb);
         saveLocalSession(adminUser.id_pengguna, true);
         setSessionUserId(adminUser.id_pengguna);
-        setActivePage('dashboard');
+        resetNavigation();
         pushToast('success', `Selamat datang, ${adminName}. Database lokal siap digunakan.`);
         return { ok: true };
       } catch (err) {
@@ -491,7 +658,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setIsMutating(false);
       }
     },
-    [persistDatabase, pushToast]
+    [persistDatabase, pushToast, resetNavigation]
   );
 
   const loginWithPassword = useCallback(
@@ -556,11 +723,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       saveLocalSession(user.id_pengguna, remember);
       setSessionUserId(user.id_pengguna);
-      setActivePage('dashboard');
+      resetNavigation();
       pushToast('success', `Selamat datang, ${user.nama_lengkap}.`);
       return { ok: true };
     },
-    [persistDatabase, pushToast]
+    [persistDatabase, pushToast, resetNavigation]
   );
 
   const registerAccount = useCallback(
@@ -795,8 +962,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!ok) return;
     clearLocalSession();
     setSessionUserId(null);
-    setActivePage('dashboard');
-  }, [confirm]);
+    resetNavigation();
+  }, [confirm, resetNavigation]);
 
   const saveSettings = useCallback(
     async (next: AppSettings, logDetail?: string, confirmOpts?: ConfirmOptions) => {
@@ -1181,7 +1348,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       logoRef.current = null;
       setLogoBlobUrl(null);
       setSessionUserId(null);
-      setActivePage('dashboard');
+      resetNavigation();
       pushToast('info', 'Seluruh data pada perangkat ini telah dihapus.');
       return true;
     } catch (err) {
@@ -1190,7 +1357,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } finally {
       setIsMutating(false);
     }
-  }, [confirm, isAdmin, isMutating, pushToast]);
+  }, [confirm, isAdmin, isMutating, pushToast, resetNavigation]);
 
   const value: AppContextValue = {
     ready,
@@ -1209,6 +1376,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     allowedSubjectIds,
     activePage,
     setActivePage,
+    canGoBack,
+    previousPage,
+    goBack,
     initializeFirstSchool,
     loginWithPassword,
     registerAccount,

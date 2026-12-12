@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { ArrowLeft, Loader2 } from 'lucide-react';
 import { AppProvider, useApp } from './context/AppContext';
 import { LoginScreen } from './components/auth/LoginScreen';
 import { Header } from './components/layout/Header';
-import { Sidebar } from './components/layout/Sidebar';
+import { PAGE_TITLES, Sidebar } from './components/layout/Sidebar';
 import { AbsensiPage } from './components/pages/AbsensiPage';
 import { DashboardPage } from './components/pages/DashboardPage';
 import { GuruPage } from './components/pages/GuruPage';
@@ -19,7 +19,8 @@ import { OfflineBanner } from './components/ui/OfflineBanner';
 import { ToastContainer } from './components/ui/ToastContainer';
 
 const AppShell: React.FC = () => {
-  const { ready, isAuthenticated, activePage, isAdmin, isWaliKelas } = useApp();
+  const { ready, isAuthenticated, activePage, previousPage, goBack, isAdmin, isWaliKelas } =
+    useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   if (!ready) {
@@ -67,6 +68,23 @@ const AppShell: React.FC = () => {
       <div className="flex min-h-screen flex-col lg:pl-64">
         <Header onOpenMobile={() => setMobileOpen(true)} />
         <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6 lg:p-8">
+          {activePage !== 'dashboard' && (
+            <div className="mb-4 flex items-center justify-between gap-3 no-print">
+              <button
+                type="button"
+                onClick={goBack}
+                className="inline-flex min-h-8 items-center gap-1.5 text-xs font-medium text-slate-600 transition-colors hover:text-[#2563EB] whitespace-nowrap"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  Kembali ke {previousPage ? PAGE_TITLES[previousPage] : PAGE_TITLES.dashboard}
+                </span>
+              </button>
+              <span className="truncate text-xs text-slate-400 md:hidden">
+                {PAGE_TITLES[activePage]}
+              </span>
+            </div>
+          )}
           {renderPage()}
         </main>
       </div>
