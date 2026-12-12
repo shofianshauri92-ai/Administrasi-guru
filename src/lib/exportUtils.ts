@@ -65,8 +65,70 @@ export function exportRowsToCSV(
   return triggerBlobDownload(blob, filename.endsWith('.csv') ? filename : `${filename}.csv`);
 }
 
+export interface ExcelSheetInput {
+  name: string;
+  headers: string[];
+  rows: Array<Array<string | number>>;
+}
+
+export function exportWorkbookSheetsToExcel(
+  filename: string,
+  sheets: ExcelSheetInput[]
+): Promise<SaveFileResult> {
+  const xlsx = getXlsx();
+  const wb = xlsx.utils.book_new();
+  const usedNames = new Set<string>();
+
+  sheets.forEach((sheet, idx) => {
+    const baseName =
+      sheet.name.replace(/[\\/?*[\]:]/g, '').trim().slice(0, 31) || `Sheet${idx + 1}`;
+    let safeName = baseName;
+    let suffix = 2;
+    while (usedNames.has(safeName)) {
+      const tail = `_${suffix++}`;
+      safeName = `${baseName.slice(0, 31 - tail.length)}${tail}`;
+    }
+    usedNames.add(safeName);
+
+    const ws = xlsx.utils.aoa_to_sheet([sheet.headers, ...sheet.rows]);
+    ws['!cols'] = sheet.headers.map((h, i) => {
+      const maxLen = Math.max(
+        h.length,
+        ...sheet.rows.map((r) => String(r[i] ?? '').length)
+      );
+      return { wch: Math.min(Math.max(maxLen + 3, 10), 42) };
+    });
+    xlsx.utils.book_append_sheet(wb, ws, safeName);
+  });
+
+  const finalName = filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`;
+  return saveBlobFile(writeWorkbookBlob(wb), finalName);
+}
+
 export function triggerBlobDownload(blob: Blob, filename: string): Promise<SaveFileResult> {
   return saveBlobFile(blob, filename);
+}
+
+export interface GradeTemplateOptions {
+  filename: string;
+  headers: string[];
+  rows: Array<Array<string | number>>;
+  guideRows: Array<[string, string]>;
+}
+
+export function downloadGradeTemplateExcel(opts: GradeTemplateOptions): Promise<SaveFileResult> {
+  return exportWorkbookSheetsToExcel(opts.filename, [
+    { name: 'TEMPLATE_NILAI', headers: opts.headers, rows: opts.rows },
+    { name: 'PETUNJUK', headers: ['Aturan', 'Penjelasan'], rows: opts.guideRows },
+  ]);
+}
+
+export function downloadGradeTemplateCSV(
+  filename: string,
+  headers: string[],
+  rows: Array<Array<string | number>>
+): Promise<SaveFileResult> {
+  return exportRowsToCSV(filename, headers, rows);
 }
 
 export const STUDENT_IMPORT_HEADERS = [

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, Loader2, Plus, Printer, Save, Settings2, Trash2 } from 'lucide-react';
+import { Download, Loader2, Plus, Printer, Save, Settings2, Trash2, Upload } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type {
   NilaiHarian,
@@ -8,7 +8,7 @@ import type {
   RekapNilai,
   SemesterType,
 } from '../../types';
-import { exportReportToPDF, exportRowsToExcel } from '../../lib/exportUtils';
+import { exportReportToPDF } from '../../lib/exportUtils';
 import {
   calculateWeightedFinal,
   formatDateID,
@@ -19,6 +19,7 @@ import {
   parseNumber,
   todayISO,
 } from '../../lib/utils';
+import { GradeImportExportModal } from '../modals/GradeImportExportModal';
 
 type GradeTab = 'harian' | 'tugas' | 'nilai' | 'psat' | 'asas' | 'rekap';
 
@@ -61,6 +62,10 @@ export const PenilaianPage: React.FC = () => {
     {}
   );
   const [extraDraft, setExtraDraft] = useState<Record<string, string>>({});
+  const [ioModal, setIoModal] = useState<{ open: boolean; mode: 'import' | 'export' }>({
+    open: false,
+    mode: 'import',
+  });
 
   const visibleClasses = useMemo(() => {
     return db.KELAS.filter((k) => {
@@ -653,7 +658,7 @@ export const PenilaianPage: React.FC = () => {
     if (ok) pushToast('success', 'Rekap nilai berhasil disimpan di perangkat.');
   };
 
-  const handleExport = async (format: 'pdf' | 'xlsx') => {
+  const handleExportPdf = async () => {
     if (!activeKelas || !activeMapel) return;
     let title = `Nilai ${activeMapel.nama_mapel} - ${activeKelas.nama_kelas}`;
     let headers: string[] = [];
@@ -676,7 +681,7 @@ export const PenilaianPage: React.FC = () => {
       ];
       rows = filteredRecap.map((r, i) => [
         i + 1,
-        r.siswa.nis,
+        r.siswa.nis || '-',
         r.siswa.nama_lengkap,
         formatScore(r.rataHarian),
         formatScore(r.rataTugas),
@@ -700,7 +705,7 @@ export const PenilaianPage: React.FC = () => {
       headers = ['No', 'NIS', 'Nama Siswa', 'JK', 'Nilai', 'Catatan'];
       rows = roster.map((s, i) => [
         i + 1,
-        s.nis,
+        s.nis || '-',
         s.nama_lengkap,
         s.jenis_kelamin,
         scoreDraft[s.id_siswa]?.nilai || '-',
@@ -709,26 +714,22 @@ export const PenilaianPage: React.FC = () => {
     }
 
     const base = `${title.replace(/[^a-zA-Z0-9]+/g, '_')}_${formatDateID(todayISO()).replace(/\//g, '-')}`;
-    if (format === 'xlsx') {
-      exportRowsToExcel(base, 'PENILAIAN', headers, rows);
-    } else {
-      await exportReportToPDF({
-        filename: `${base}.pdf`,
-        title,
-        subtitle: `Tahun Pelajaran ${tahun} Semester ${semester} · ${gc.istilahKetuntasan}: ${effectiveKkm}`,
-        period: tab === 'rekap' || tab === 'nilai' ? `TA ${tahun} ${semester}` : formatDateID(tanggal),
-        orientation: tab === 'rekap' || tab === 'nilai' ? 'landscape' : 'portrait',
-        sekolah,
-        logoSrc: logoBlobUrl,
-        reportConfig: settings.report,
-        headers,
-        rows,
-        rightSignerTitle: `Guru ${activeMapel.nama_mapel}`,
-        rightSignerName: activeGuru?.nama_lengkap,
-        rightSignerNip: activeGuru?.nip,
-        printedBy: currentUserRecord?.nama_lengkap,
-      });
-    }
+    await exportReportToPDF({
+      filename: `${base}.pdf`,
+      title,
+      subtitle: `Tahun Pelajaran ${tahun} Semester ${semester} · ${gc.istilahKetuntasan}: ${effectiveKkm}`,
+      period: tab === 'rekap' || tab === 'nilai' ? `TA ${tahun} ${semester}` : formatDateID(tanggal),
+      orientation: tab === 'rekap' || tab === 'nilai' ? 'landscape' : 'portrait',
+      sekolah,
+      logoSrc: logoBlobUrl,
+      reportConfig: settings.report,
+      headers,
+      rows,
+      rightSignerTitle: `Guru ${activeMapel.nama_mapel}`,
+      rightSignerName: activeGuru?.nama_lengkap,
+      rightSignerNip: activeGuru?.nip,
+      printedBy: currentUserRecord?.nama_lengkap,
+    });
   };
 
   const formulaSummary = [
@@ -774,20 +775,29 @@ export const PenilaianPage: React.FC = () => {
           <button
             type="button"
             disabled={!activeKelas || !activeMapel}
-            onClick={() => void handleExport('xlsx')}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 whitespace-nowrap"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>Excel</span>
-          </button>
-          <button
-            type="button"
-            disabled={!activeKelas || !activeMapel}
-            onClick={() => void handleExport('pdf')}
+            onClick={() => void handleExportPdf()}
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 whitespace-nowrap"
           >
             <Printer className="h-3.5 w-3.5" />
             <span>Cetak PDF</span>
+          </button>
+          <button
+            type="button"
+            disabled={!activeKelas || !activeMapel}
+            onClick={() => setIoModal({ open: true, mode: 'export' })}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 whitespace-nowrap"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Ekspor</span>
+          </button>
+          <button
+            type="button"
+            disabled={!activeKelas || !activeMapel}
+            onClick={() => setIoModal({ open: true, mode: 'import' })}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 whitespace-nowrap"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            <span>Impor</span>
           </button>
         </div>
       </div>
@@ -1072,7 +1082,7 @@ export const PenilaianPage: React.FC = () => {
                           {idx + 1}
                         </td>
                         <td className="px-4 py-2 font-mono text-xs tabular-nums text-slate-600">
-                          {s.nis}
+                          {s.nis || '-'}
                         </td>
                         <td className="px-4 py-2 font-medium text-[#0F2744]">{s.nama_lengkap}</td>
                         <td className="px-4 py-1.5 text-right">
@@ -1204,7 +1214,7 @@ export const PenilaianPage: React.FC = () => {
                           {i + 1}
                         </td>
                         <td className="px-4 py-2.5 font-mono text-xs tabular-nums text-slate-600">
-                          {r.siswa.nis}
+                          {r.siswa.nis || '-'}
                         </td>
                         <td className="px-4 py-2.5 font-medium text-[#0F2744]">
                           {r.siswa.nama_lengkap}
@@ -1263,6 +1273,36 @@ export const PenilaianPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <GradeImportExportModal
+        open={ioModal.open}
+        initialMode={ioModal.mode}
+        onClose={() => setIoModal((prev) => ({ ...prev, open: false }))}
+        activeTab={tab}
+        tahun={tahun}
+        semester={semester}
+        activeKelas={activeKelas}
+        activeMapel={activeMapel}
+        activeGuru={activeGuru}
+        roster={roster}
+        visibleSubjects={visibleSubjects}
+        effectiveKkm={effectiveKkm}
+        selectedSessionTitle={judulSesi}
+        selectedSessionDate={tanggal}
+        scoreDraft={scoreDraft}
+        computedRecap={computedRecap}
+        onImported={(info) => {
+          if (info.target === 'komponen') {
+            setTab('nilai');
+          } else {
+            setTab(info.target);
+            if (info.sessionKey) setSelectedSessionKey(info.sessionKey);
+            if (info.title) setJudulSesi(info.title);
+            if (info.tanggal) setTanggal(info.tanggal);
+          }
+          setIoModal((prev) => ({ ...prev, open: false }));
+        }}
+      />
     </div>
   );
 };
